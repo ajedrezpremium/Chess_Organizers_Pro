@@ -1,0 +1,261 @@
+# Auditoría de la capa cliente (frontend) — Chess Organizers Pro
+
+**Fecha:** 2026-11-10 · **Método:** auditoría estática sobre `client/**` **más verificación contra la producción real** (curl + navegador headless + AST propio con `acorn-jsx`).
+**Alcance:** `client/src/**`, `client/index.html`, `client/public/**`, `client/vite.config.js`, `vercel.json`, y lo que el navegador recibe de los despliegues.
+**IDs:** `CF-xx` para todos los hallazgos de esta auditoría, sin solaparse con `F-xx` de [`_detalle_backend_rutas.md`](_detalle_backend_rutas.md) ni con los numerados de [`_detalle_infra.md`](_detalle_infra.md). `CF-01`…`CF-30` salen del código (secciones 2-5); `CF-31`…`CF-40` salen de ejecutar contra producción (sección 6). Los cuatro `CF-34`…`CF-37` se desarrollan también en la sección 3 porque son código confirmado por la ejecución.
+**Total:** 40 hallazgos — 30 de código (5 CRÍTICO · 11 ALTO · 10 MEDIO · 5 BAJO; los cinco críticos son `CF-01`, `CF-02`, `CF-03`, `CF-07` y la topología de la sección 1) + 10 verificados en producción (3 CRÍTICO · 4 ALTO · 2 MEDIO · 1 BAJO).
+
+---
+
+## 0. Correcciones a las premisas de partida
+
+Cuatro supuestos razonables sobre un proyecto así **no se sostienen** contra el código:
+
+- **El ChatBot no tiene XSS.** Su renderizador de markdown (`client/src/components/ChatBot.jsx:64-80`) construye nodos React (`<strong>`, `<em>`) con regex; nunca pasa HTML crudo. El único `dangerouslySetInnerHTML` del cliente es `client/src/pages/Newsletters.jsx:73`, alimentado por una literal de i18n (`client/src/i18n/es.js:475`), sin datos de usuario.
+- **No hay secretos en el bundle.** El único `import.meta.env` usado es `VITE_API_URL`. grep de `sk-` / `api_key` / `secret` / `bearer` en `client/src` = 0 coincidencias.
+- **i18n está completa.** Diff programático de claves: `es = en = fr = de = pt = 861`; solo `pt` tiene 1 extra (`playersTab.fideSearchLabel`). El problema real no son las traducciones sino **quién las usa**: 11 páginas no importan `useI18n` (CF-04).
+- **El service worker no sirve HTML obsoleto.** Las navegaciones son *network-first* (`client/public/sw.js:121-124`). Sus peligros son otros: cachear respuestas autenticadas (CF-08) y recargar sin aviso (CF-09).
+- **Los `<Link>` de las páginas públicas sí emiten `href` reales** — solo hay 7 `onClick={() => navigate()}` y todos están en rutas privadas. La premisa "el crawler no ve enlaces internos" es falsa; lo que no ve es **contenido**, porque el HTML llega vacío (CF-03 / CF-32).
+
+---
+
+## 1. Hallado de cabecera: hay DOS sitios en producción y no son el mismo código
+
+Este hallazgo condiciona toda la auditoría previa y toda decisión de mejora. Verificado con DNS, ETags y bundles:
+
+| | `www.chessorganizers.com` | `chess-organizers-pro.vercel.app` |
+|---|---|---|
+| Index servido | 9.979 B, SEO completo (title, description, OG, canonical, JSON-LD) | 806 B, sin ninguna meta |
+| ETag del index | `ffeff44f…` | `75cbf960…` |
+| Chunk principal | `index-CbJw2gqu.js` | `index-DYC_crqD.js` ← el de este repo |
+| Backend que consume | **Firebase/Firestore** | `/api` serverless de este repo |
+| Headers de seguridad | CSP (solo `Report-Only`), XFO, nosniff, Referrer/Permissions-Policy | ninguno de esos; HSTS sí |
+| `/robots.txt`, `/sitemap.xml` | existen (sitemap con 7 URLs) | devuelven **200 con HTML del SPA** (soft-404) |
+|(`/health`) | HTML del SPA → no hay API en ese proyecto | `{"status":"ok","msg":"no-db"}` |
+
+Y un tercer dominio que **no existe**: `chessorganizers.pro` y `www.chessorganizers.pro` son `NXDOMAIN` en 8.8.8.8, 8.8.4.4 y 1.1.1.1 a la vez, así que la hipótesis de "dos clusters DNS de Aruba sirviendo registros distintos" (ver memoria `reference-aruba-dns-two-clusters`) queda descartada para este nombre.
+
+**Consecuencia operativa:** todo lo que se despliegue desde este repo a `chess-organizers-pro.vercel.app` **no lo ve ningún usuario del dominio canónico**. El plan de mejora tiene un Paso 0 que es decidir cuál de los dos es "el sitio" antes de invertir en nada más.
+
+---
+
+## 2. CRÍTICO
+
+### CF-01 · CRÍTICO · `client/src/pages/PublicTournament.jsx:80` — `<Helmet>` usado sin importar: la página pública que se comparte revienta
+- **Evidencia:** los imports son `react`, `react-router-dom`, `api`, `i18n`, `QRCode`, `OfflineIndicator`, `LiveStreamEmbed` (`PublicTournament.jsx:1-7`). No hay `react-helmet-async`. El AST con alcance propio recorre los 98 archivos de `client/src` y este es **el único JSX indefinido del repo entero**:
+  ```
+  pages/PublicTournament.jsx → Helmet @ línea 80
+  ```
+  Confirmado también en el build: `client/dist/assets/PublicTournament-Gk213f3I.js` emite `e.jsxs(Helmet, …)` sin definir el identificador.
+- **Impacto:** `/public/tournament/:id` — la URL que un organizador comparte por WhatsApp/X y la única que Google debería indexar de un torneo — lanza `ReferenceError: Helmet is not defined` y cae en el `ErrorBoundary` en cuanto carga el torneo.
+- **Arreglo:** `import { Helmet } from 'react-helmet-async';`. Una línea.
+- **Por qué no se ve hoy:** la BD desplegada está vacía (CF-34), así que el `if (!tournament) return …` corta antes de llegar al `<Helmet>`. Es un crasher latente que se activa con el primer torneo real.
+
+### CF-02 · CRÍTICO · `client/src/pages/PublicTournamentsList.jsx:132` — `t` de i18n ensombrecida → `TypeError: t is not a function`
+- **Evidencia:**
+  ```js
+  {tournaments.map((t) => (            // línea 132 — t = torneo
+    …
+    </span>{t.status === 'active' ? t('nav.live') : t('nav.finished')}</span>   // 143
+    <span>{t('tournament.roundsCount', { n: t.n_rounds })}</span>               // 147
+    {t.player_count > 0 && <span>{t('tournament.playerCount', { n: t.player_count })}</span>}  // 150
+  ```
+- **Impacto:** `/public` (el listado que alimenta el funnel público) se cae en cuanto hay ≥1 torneo.
+- **Arreglo:** renombrar el parámetro a `(tr)`.
+
+### CF-07 · CRÍTICO · el mismo bug de `t` ensombrecida está en 7 archivos más (patrón, no anécdota)
+- **Método:** AST con `acorn-jsx` + pila de ámbitos, filtrando llamadas `t('…')` cuyo identificador `t` está ensombrecido por un parámetro de función. Sin falsos positivos: `buildFAQ(t)` de ChatBot y el `.map((t) =>` de los tabs de `PublicTournament.jsx:214` **no** llaman `t(...)` dentro, funcionan bien.
+- **Evidencia (archivo:línea del map → líneas que crashean):**
+  | Archivo | map | crashea en |
+  |---|---|---|
+  | `pages/PublicTournamentsList.jsx` | 132 | 143, 147, 150 |
+  | `pages/PublicPlayerProfile.jsx` | 87 | 95, 103 |
+  | `pages/ArbiterTournamentsList.jsx` | 41 | 49, 53 |
+  | `pages/PlayerDashboard.jsx` | 85 | 95, 115-118 |
+  | `pages/DashboardPro.jsx` | 90 | 102, 103, 104 |
+  | `components/Discover/LiveBar.jsx` | 20 | 27, 36, 40, 41, 44, 45 |
+  | `components/Discover/UpcomingPanel.jsx` | 20 | 25, 31, 33, 37, 38 |
+- **Impacto:** dos páginas públicas (`/public/players/:id` — que además lleva `Helmet` y OG — y el panel de árbitros) más el dashboard pro. Son crashers **latentes**: solo se activan con datos reales.
+- **Arreglo:** renombrar los parámetros y **añadir ESLint con `no-shadow` sobre `t` y `no-undef`** al pipeline (ver CF-30: hoy no hay linter en el repo, `.github/workflows/` está excluido por `.gitignore:15`; infra #37).
+
+### CF-03 · CRÍTICO · `client/index.html` + `vercel.json:65` — cero contenido indexable y cero robots/sitemap en este repo
+- **Evidencia:** el HTML servido por `chess-organizers-pro.vercel.app` son 806 B: `<title>Chess Organizers Pro</title>` + `<div id="root"></div>` vacío. Sin `description`, OG, `canonical`, JSON-LD ni `<noscript>`. `find` de `robots.txt` / `sitemap.xml` en el repo = 0, y el rewrite catch-all
+  ```json
+  { "source": "/(.*)", "destination": "/index.html" }
+  ```
+  hace que `/robots.txt` responda **200 con HTML**. `og:image` apunta a `https://chess-organizers-pro.vercel.app/og-image.png` (`pages/Landing.jsx:63`) y **ese archivo no existe** en `client/public/`. Cero `application/ld+json` en todo `client/src`.
+- **Impacto:** el directorio público no captura ni un visitor orgánico desde este despliegue; los scrapers sociales comparten tarjetas sin imagen ni descripción.
+- **Arreglo:** pre-render/SSG de las 6 páginas públicas + `public/robots.txt` + `sitemap.xml` dinámico (función `/sitemap.xml` sobre `/public/tournaments`) + `og-image.png` + JSON-LD `SportsEvent`/`ProfilePage`. **Dependencia:** backend F-18 publica borradores con `status != 'pending'`; si se indexa antes de arreglarlo, se filtran `draft`.
+
+---
+
+## 3. ALTO
+
+### CF-04 · ALTO · `client/src/pages/Landing.jsx` — 100 % en español hardcoded, con prueba social fabricada
+- `Landing` no importa `useI18n` ni renderiza `<LangSwitcher/>`. Sin i18n están además: `DirectoryPage`, `EnlacesPage`, `EventPage`, `LegalPage`, `SearchPage`, `EmbedTournament`, `LeagueDetailPage`, `NotificationsPage`, `ScannerPage`.
+- `FEATURED_TOURNAMENTS` (`Landing.jsx:25-32`) son torneos inventados presentados como *"Eventos internacionales organizados con Chess Organizers Pro"* (`Landing.jsx:165`), y los contadores `end={24}/{500}/{100}` (`Landing.jsx:143-151`) son literales que contradicen `api.public.stats()`.
+- **Impacto:** FR/DE/PT/EN aterrizan en una landing en español (el producto declara 5 idiomas) y el claim de prueba social es falso — riesgo comercial y de confianza, además de ser el tipo de cosa que un competidor puede señalar.
+- **Arreglo:** pasar los textos a i18n, y o bien quitar el bloque demo o etiquetarlo como ejemplo.
+
+### CF-05 · ALTO · `client/src/api/client.js:29-42` — un fallo de programación se reporta como "guardado"
+```js
+if (err.status === undefined || err.status === 503) {
+  if (method !== 'GET') { await addToQueue(...); return { ok: true, queued: true, ... }; }
+}
+```
+Un `TypeError` (hacer `res.json()` sobre HTML, variable indefinida) llega aquí y la UI muestra éxito de una mutación que **nunca ocurrió**. No hay `timeout` ni `AbortController` en ninguna petición del cliente (grep = 0).
+- **Nota de producción:** esto es exactamente lo que produce el fallo silencioso cuando un rewrite de API devuelve HTML (CF-31, CF-06).
+
+### CF-06 · ALTO · `vercel.json` — faltan los rewrites `/groups/(.*)` y `/team_members/(.*)`
+- `api/_src/index.js:100,115` monta `groupRoutes` y `teamRoutes`; el cliente los llama en `api/client.js:131,140-141`. Al no estar reescritos, caen en `/(.*)→/index.html`, el `fetch` responde **200**, y `request()` devuelve el HTML como string (`client.js:27-28`).
+- **Impacto:** editar secciones de torneo y quitar miembros del equipo fallan **solo en producción, sin mensaje de error**.
+- **Arreglo:** añadir ambos rewrites. Ver infra #33 (configs de despliegue contradictorias: existe un `client/vercel.json` propio con solo el catch-all).
+
+### CF-08 · ALTO · `client/public/sw.js:4,18,108` + `client/src/context/AuthContext.jsx:32-35` — datos de un usuario leakageados al siguiente en el mismo portátil
+- `AUTH_API_PREFIXES` incluye `/tournaments/`, `/players/`, `/arbiters/`, `/membership/`, `/notifications/`, `/api-keys/`, `/webhooks/`, y `shouldCache()` devuelve `true` también para peticiones autenticadas; se guardan en `API_CACHE` vía `networkFirst`.
+- `logout()` solo hace `setToken(null); setUser(null)`. En `client/src` **no existe** `CLEAR_CACHE`, `caches.delete` ni `indexedDB.deleteDatabase` (grep = 0), aunque el SW sí escucha el mensaje (`sw.js:200-203`).
+- **Impacto:** en un portátil compartido de torneo, el siguiente usuario lee desde caché los torneos, inscritos y emails del anterior mientras está offline. Contrapartidas de backend: F-10, F-17, F-49.
+- **Arreglo:** no cachear prefijos autenticados; en `logout()` postear `CLEAR_CACHE` y borrar IndexedDB.
+
+### CF-09 · ALTO · `client/src/main.jsx:15-27` — un despliegue tira el trabajo sin guardar de un árbitro
+- `SKIP_WAITING` automático + `controllerchange → window.location.reload()` sin comprobar si hay edición en curso. `TournamentDetail.jsx` (1639 líneas) es un formulario largo sin autoguardado visible.
+- `components/SWUpdatePrompt.jsx` es **código muerto**: escucha `window.addEventListener('sw-update')` (línea 12) y nadie hace `dispatchEvent` (grep = 0). El aviso elegante existe en el repo pero nunca se dispara; manda el reload brutal.
+- **Arreglo:** quitar el auto-`SKIP_WAITING`, despachar el evento desde `main.jsx` y activar el prompt ya escrito.
+
+### CF-10 · ALTO · primera carga: 5 idiomas + ChatBot + corpus de Leyes FIDE van en el chunk bloqueante
+- `client/src/i18n/context.jsx:2-6` importa `es/en/fr/de/pt` de forma estática (165 KB de fuente) y `App.jsx:8` importa `ChatBot.jsx` (821 líneas) sin `lazy()`. Verificado en el bundle: `dist/assets/index-DYC_crqD.js` contiene `Einstellungen`, `Tournoi`, `chat.greeting` **y** el corpus de las Leyes FIDE a la vez.
+- **487 KB crudo / 150 KB gzip** de JS inicial, más 77 KB de CSS → ~163 KB gzip en el camino crítico. `vite.config.js` no define `build.rollupOptions.manualChunks`.
+- **Arreglo:** `lazy()` del ChatBot, `import()` dinámico del locale activo, `manualChunks` para i18n.
+
+### CF-11 · ALTO · `client/src/pages/TournamentDetail.jsx:9` → chunk de 1,47 MB (430 KB gzip)
+- `utils/exportUtils.js:1-4` importa estáticamente `jspdf`, `jspdf-autotable`, `exceljs`, `file-saver`; en `dist/assets/TournamentDetail-T0Y6rw2R.js` aparecen `jsPDF`×12, `autoTable`×4, `exceljs`×2, `XLSX`×4 y `html2canvas`. Todo se descarga al **abrir** el torneo, no al pulsar "Exportar". (`recharts` sí quedó separado: `BarChart-*.js`, 381 KB/114 KB gzip.)
+- **Arreglo:** `const { exportStandingsPDF } = await import('../utils/exportUtils.js')` dentro del `onClick`.
+
+### CF-35 · ALTO · canonical canibalizado en el dominio canónico
+- En `www.chessorganizers.com`, **todas las rutas** llevan `<link rel="canonical" href="https://www.chessorganizers.com/">` en el HTML inicial → `/pricing`, `/directory`, `/search` jamás posicionan. El `sitemap.xml` real tiene 7 URLs (`/`, `/kings-chess-events`, `/help`, `/contact`, `/privacy`, `/terms`, `/cookies`) y **no incluye** las páginas comerciales.
+- Además `react-helmet-async` **no limpia** el `title` al desmontar: navegando desde Landing, `/public` hereda el título y la descripción de la landing.
+
+### CF-37 · ALTO · CORS y headers imposibilitan consumos cruzados entre los dos despliegues
+- `Access-Control-Allow-Origin: *` en el **documento HTML** de www.
+- El API de `chess-organizers-pro.vercel.app` devuelve **eco de su propio origin** (`https://chess-organizers-pro.vercel.app`) aunque el navegador envíe `Origin: https://www.chessorganizers.com` → el navegador bloquearía cualquier llamada real desde el dominio canónico.
+- Ver backend F-21 y la config `cors.origin` (`api/_src/config.js:90`, default `'*'`).
+
+### CF-36 · ALTO · `/health` miente
+- `api/_src/index.js:41-42`:
+  ```js
+  app.get('/health', (req,res) => { res.end(JSON.stringify({ status:'ok', msg:'no-db' })); });
+  app.get('/health/readiness', (req,res) => { res.end(JSON.stringify({ status:'ready', msg:'no-db' })); });
+  ```
+  Son literales **hardcodeados**: no abren conexión, no consultan Supabase. Un `status: 'ok'` con la base caída es exactamente lo que confirma infra #30 ("healthchecks que no comprueban nada") y lo que impide que el monitor salte.
+
+### CF-34 · ALTO · el directorio público está vacío en el despliegue de este repo
+- `GET /public/organizers` → `[]`, `GET /public/stats` → `{"byFederation":[],"bySystem":[]}`, `GET /public/tournaments` → `{"tournaments":[],"total":"0"}`. La consulta (`api/_src/routes/public.js:306-317`) deriva organizadores de `users` × `tournaments.created_by`, así que **sin torneos creados no hay directorio**: el contenido que se ve en www vive en Firebase, no en Supabase.
+- **Implicación para el plan:** antes de invertir en SEO del directorio hace falta una decisión de **migración de datos / fuente de verdad** (Paso 0).
+
+---
+
+## 4. MEDIO
+
+### CF-16 · MEDIO · `client/src/i18n/context.jsx` — el idioma activo nunca llega al DOM
+No hay ningún `useEffect` que escriba `document.documentElement.lang`; el `<html lang="es">` de `client/index.html:2` queda fijo para siempre aunque el usuario elija DE. Lectores de pantalla pronuncian en el idioma equivocado y el indexador no detecta idioma. Sumado a que **no existen rutas `/es/ /en/ /fr/ /de/ /pt/` ni `<link rel="alternate" hreflang>`** (`App.jsx:107-151`): los 5 idiomas son invisibles para Google.
+
+### CF-17 · MEDIO · SEO: `canonical` solo en Landing y dominio hardcodeado en `og:url`
+- `grep 'rel="canonical"'` en `client/src` = 1 coincidencia (`pages/Landing.jsx:64`).
+- `PublicTournament.jsx:86`, `PublicOrganizerProfile.jsx:45`, `PublicPlayerProfile.jsx:40` escriben `og:url` con `https://chess-organizers-pro.vercel.app` literal → al mover a dominio propio, todo `og:url`/`canonical` queda mintiendo.
+- 6 páginas públicas no renderizan `Helmet`: `PublicTournamentsList`, `PublicPlayersSearch`, `PublicOrganizersList`, `PricingPage`, `Newsletters`, `LegalPage`.
+
+### CF-18 · MEDIO · accesibilidad: ni un `aria-live` / `role="status"` / `role="alert"` en todo `client/src`
+grep = 0. Toasts, el hilo del chatbot (`ChatBot.jsx:708`), esqueletos de carga y banners de error son invisibles para un lector de pantalla.
+
+### CF-19 · MEDIO · `prefers-reduced-motion` no se contempla
+grep de `prefers-reduced-motion|motion-reduce` en `client/` = 0. `Landing.jsx:67-79` declara 5 keyframes infinitos (incluido un `carousel 30s linear infinite`) y `ChatBot.jsx:150` hace `scrollIntoView({behavior:'smooth'})` en cada mensaje. WCAG 2.3.3.
+
+### CF-20 · MEDIO · `client/src/api/client.js:155-157` — 3 métodos sin backend y `scan.upload` roto
+`searchTournaments`, `getDirectory` y `followEntity` no existen en `api/_src` (grep = 0) y no tienen llamadores. `scan.upload` (`client.js:210`) pasa `FormData` a un `request()` que hace `JSON.stringify(body)` → enviaría `{}`. Nadie lo usa porque `components/PGNScanner.jsx:79-83` se salta el cliente y hace su propio `fetch` leyendo `localStorage.getItem('token')` directo.
+
+### CF-21 · MEDIO · `client/src/pages/SearchPage.jsx:25` — página pública llamando a endpoints autenticados
+`/search` está montada **sin** `ProtectedRoute` (`App.jsx:119`) pero pide `api.listTournaments()` (requiere JWT) y lo tapa con `.catch(() => {})`. Un anónimo ve medio buscador vacío sin explicación. Mismo olor en `EventPage.jsx:22-25`, donde el error se traduce en "Evento no encontrado".
+
+### CF-22 · MEDIO · `client/src/pages/PublicTournamentsList.jsx:26` — lógica de orden muerta
+```js
+if (f.sort === 'player_count') { params.sort = 'player_count'; delete params.sort; }
+```
+Asigna y borra en la misma línea. El `sort` ya viaja por el spread de la línea 25; el backend recibe un valor que `api/_src/routes/public.js` no ordena y el cliente reordena **después de paginar** → orden incorrecto desde la página 2.
+
+### CF-23 · MEDIO · `client/src/pages/PublicTournament.jsx:42-51` — SSE reconectado en cada clic
+El efecto depende de `[id, load, loadStandings]` y ambos `useCallback` (líneas 34, 38) dependen de `selectedGroup`: cada cambio de sección cierra y abre una conexión SSE contra una ruta que el backend no limita (backend F-39). `es.onerror = () => {}` (línea 49) corta el reintento sin aviso. `pages/ArbiterPanel.jsx:90-104` sí implementa backoff — copiar ese patrón.
+
+### CF-24 · MEDIO · modales y menús sin gestión de foco
+`components/LangSwitcher.jsx:19-33`: botón sin `aria-expanded`/`aria-haspopup`, menú sin `role="menu"`, cierre solo por `mousedown` (línea 12), sin `Escape` ni foco. `pages/DirectoryPage.jsx:134-161`: modal sin `role="dialog"`, `aria-modal`, foco inicial ni restauración. `DirectoryPage.jsx:113,122-125`: selector de país y filtros sin `<label>`. `PublicTournamentsList.jsx:80-108`: campos con solo `placeholder` (desaparece al escribir) — WCAG 1.3.1 / 3.3.2.
+
+### CF-25 · MEDIO · `window.open` sin `noopener` en 6 sitios
+`pages/ArbiterPanel.jsx:397,413`, `pages/Dashboard.jsx:86`, `pages/TournamentDetail.jsx:198,255,288`. A diferencia de `<a target="_blank">` (44 casos, 27 con `rel="noreferrer"` — correctos), `window.open` **no** hereda `noopener`. `Dashboard.jsx:86` abre `tournament.source_url`, URL controlada por el usuario → tabnabbing hacia phishing. (`ChatBot.jsx:541` sí pasa `noopener,noreferrer`.)
+
+---
+
+## 5. BAJO
+
+### CF-26 · BAJO · `client/public/` incompleto
+Sin `favicon.ico` ni `apple-touch-icon` (solo `icon.svg`, `client/index.html:7`); los navegadores piden `/favicon.ico` y reciben HTML 200 por el catch-all. `manifest.json:11` declara un único icon SVG `sizes:"any"` (sin 192/512 PNG), sin `screenshots` ni `shortcuts` → PWA instalable degradada.
+
+### CF-27 · BAJO · 19 imágenes y 1 con `loading="lazy"`
+grep = 1. Ninguna con `width`/`height` → CLS en listas públicas (`PublicTournamentsList.jsx:137`, `Landing.jsx:217`). `TournamentDetail.jsx:1006,1022` usan `onError={(e)=>{e.target.src=''}}`, que re-dispara el evento error en varios navegadores (bucle).
+
+### CF-28 · BAJO · 8 módulos huérfanos
+`components/ArbiterAssistant.jsx` (RAG local sobre `data/fide-laws-2023.js`, 27 KB), `components/FideComplianceMode.jsx`, `components/DigitalSignageView.jsx`, `components/Dashboard/{LiveBroadcastPanel,PastTournamentsFeed,PendingTournamentsFeed}.jsx`, `utils/officialDocumentGenerator.js`, `utils/xgPredictiveCopilot.js`. `ArbiterAssistant` duplica el ChatBot y nadie lo monta.
+
+### CF-29 · BAJO · rutas duplicadas y un `slug` que no existe
+`/newsletter` y `/newsletters` (`App.jsx:124-125`) más sus clones bajo `/app` (149-150) apuntan al mismo componente; `SearchPage` y `DirectoryPage` están montadas pública y privada (119-120 / 138-139). `/t/:slug` (`App.jsx:121`) promete slugs: `DashboardPro.jsx:104` y `EventPage.jsx:83` escriben `t.slug || t.id`, pero **`slug` no es columna de `tournaments`** (solo de `membership_plans`, `supabase/migration.sql:218`) → siempre cae al id y no hay URL semántica indexable.
+
+### CF-30 · BAJO · cero herramientas de calidad en el repo
+No hay ESLint ni Prettier ni tests en `client/package.json:6-10`. Este es el motivo estructural de CF-01 y CF-02/CF-07: dos reglas (`no-undef`, `no-shadow`) habrían bloqueado los 8 crashers en el commit. Combinado con infra #37 (`.gitignore:15` excluye `.github/workflows/` → no hay CI).
+
+---
+
+## 6. Verificado en producción (lo que no se podía saber leyendo código)
+
+Comandos: `curl -sI`/`curl -s` contra ambos hosts, `nslookup` en 3 resolvers, y navegador headless (`browser-use`) para consola y red.
+
+| Métrica | `www.chessorganizers.com` | `chess-organizers-pro.vercel.app` |
+|---|---|---|
+| `<body>` sin JS | 760 B (loading screen + root vacío) | 806 B (root vacío) |
+| Recursos de la home | 32 | — |
+| Bytes decodificados | **2.611 KB** | — |
+| JS+CSS comprimidos iniciales | ~**600 KB** (index 223 + vendor-react 56 + vendor-libs 168 + vendor-firebase 155 + css 7) | ~163 KB gzip |
+| TTFB | 63–368 ms | — |
+| DOMContentLoaded | 292–776 ms | — |
+| `load` | ~950 ms | — |
+| Errores de consola | **1 persistente**: `FirebaseError: Missing or insufficient permissions` en `AuthContext` | 0 |
+| `/assets/*` cache | `max-age=0, must-revalidate` (incorrecto) | `max-age=31536000, immutable` (correcto) |
+| `/newsletter` | — | `GET`→200 HTML, `HEAD`→401 JSON (colisión SPA/API) |
+| `/api/v1/health` | `Cannot GET /v1/health` tras **5,85 s** (cold start) | — |
+| HSTS | `max-age=63072000` sin `includeSubDomains`/`preload` | con `includeSubDomains; preload` |
+| CSP | `Content-Security-Policy-Report-Only` (no aplica) | ausente |
+
+**Hallazgos añadidos por la ejecución:**
+- **CF-31 · CRÍTICO** — www sirve HTML para *todas* las rutas API (`/health`, `/discover`, `/public/*`, `/newsletter/*` → 200 `text/html`). El dominio canónico no tiene backend serverless; cualquier código que asuma `/api` queda roto ahí.
+- **CF-32 · CRÍTICO** — CSR puro en ambos despliegues: sin JS no existe ni un titular, ni precios, ni directorio, ni un solo enlace interno. Google lo renderiza; Bing, buscadores de IA y scrapers sociales de WhatsApp/X/Facebook no.
+- **CF-33 · CRÍTICO** — dos proyectos Vercel concurrentes (ver §1: `CF-33` es la versión ejecutada de ese hallazgo de cabecera). Ningún despliegue de este repo afecta al tráfico real.
+- **CF-34 · ALTO** — `/public/organizers` → `[]`, `/public/stats` y `/public/tournaments` vacíos en el despliegue de este repo (desarrollado en §3).
+- **CF-35 · ALTO** — canonical idéntico para todas las rutas + sitemap sin páginas comerciales (desarrollado en §3).
+- **CF-36 · ALTO** — `/health` con literales hardcodeados `no-db` (desarrollado en §3).
+- **CF-37 · ALTO** — CORS roto entre los dos orígenes: eco del propio origin ignorando el `Origin` remitido (desarrollado en §3).
+- **CF-38 · MEDIO** — `/assets/*` en www con `max-age=0, must-revalidate` (los headers del `vercel.json` del repo no aplican en ese proyecto) y ~600 KB de JS comprimido antes de hidratar.
+- **CF-39 · MEDIO** — error persistente `FirebaseError: Missing or insufficient permissions` para usuarios anónimos en www (reglas de Firestore mal puestas; posible fallo silencioso de datos).
+- **CF-40 · BAJO** — colisión `/newsletter` (`GET`→200 HTML, `HEAD`→401 JSON), cold start de 5,85 s, HSTS sin `preload`, título del index sin modificador de marca.
+
+**No pudimos verificar:**
+- `vercel whoami/ls/inspect` fallan en esta máquina (`fetch failed` / npm dist-tags); la topología se inferó por DNS + ETags + bundles. **No confirmado** en qué proyecto Vercel vive www ni sus variables de entorno.
+- LCP real: el `PerformanceObserver` con `buffered` no devolvió entrada (hidratación tardía); solo TTFB/DCL/load.
+- Indexación efectiva (`site:` en buscadores, Search Console).
+- De qué rama/repo sale el build de www: el `client/index.html` local no contiene las etiquetas OG que sirve www, evidencia de que **www no se despliega desde este working tree**.
+
+---
+
+## 7. Las 5 palancas de la capa cliente
+
+1. **Los 8 crashers latentes** (CF-01 + CF-02 + CF-07): una línea de `import` y siete renombrados de parámetro. Devuelven `/public/tournament/:id`, `/public`, `/public/players/:id`, el panel de árbitros y el dashboard pro. **Mayor impacto por línea tocada de toda la auditoría**, y hoy están invisibles solo porque la base está vacía.
+2. **Linter + CI antes que cualquier otra cosa** (CF-30 + infra #37): `eslint` con `no-undef`, `no-shadow` sobre `t` y `react-hooks/exhaustive-deps` en un workflow publicable. Es lo que evita reeditar esta misma lista dentro de tres meses.
+3. **Índice público real** (CF-03 + CF-17 + CF-16 + CF-35): pre-render de las 6 páginas públicas, `robots.txt`, `sitemap.xml` dinámico, JSON-LD, `hreflang` y rutas `/es|en|fr|de|pt/`, con `X-Robots-Tag: noindex` en `/app/*`. Sin esto el directorio no genera tráfico orgánico.
+4. **Cortar el camino crítico** (CF-10 + CF-11): `lazy()` del ChatBot, locale con `import()`, `await import()` de `exportUtils` en el clic de exportar. Baja el chunk de `TournamentDetail` de 1,47 MB a casi nada y el JS inicial a la mitad, sin tocar diseño.
+5. **Privacidad y despliegue sin sorpresas** (CF-06 + CF-08 + CF-09): rewrites que faltan en `vercel.json`, SW sin cachear respuestas autenticadas, purga de caché en `logout()`, y sustituir el auto-`reload` por el `SWUpdatePrompt` que ya está escrito y muerto.
