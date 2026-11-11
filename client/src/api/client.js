@@ -245,8 +245,12 @@ export const api = {
     playerTournaments: (id) => request('GET', `/public/players/${id}/tournaments`),
     federations: () => request('GET', '/public/federations'),
     stats: () => request('GET', '/public/stats'),
-    organizers: () => request('GET', '/public/organizers'),
-    organizer: (id) => request('GET', `/public/organizers/${id}`),
+    // `/public/organizers` y `/public/organizers/:id` son también las rutas de
+    // las páginas SPA, y un rewrite de Vercel no puede dar HTML y JSON en la
+    // misma URL. El JSON se mudó a `/api/public`; el resto de `/public` sigue
+    // valiendo como endpoint.
+    organizers: () => request('GET', '/api/public/organizers'),
+    organizer: (id) => request('GET', `/api/public/organizers/${id}`),
   },
 
   incidents: {

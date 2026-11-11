@@ -103,8 +103,9 @@ self.addEventListener('fetch', (e) => {
   const isNavigation = e.request.mode === 'navigate';
   const isHashedAsset = url.pathname.startsWith('/assets/') || url.pathname.startsWith('/_expo/');
 
-  // API requests
-  if (api && e.request.method === 'GET') {
+  // API requests. Las navegaciones quedan fuera aunque el path empiece por
+  // un prefijo de API: `/public/players` es página, no endpoint.
+  if (api && !isNavigation && e.request.method === 'GET') {
     e.respondWith(networkFirst(e.request, api === 'auth' ? API_CACHE : API_CACHE));
     return;
   }

@@ -101,9 +101,12 @@ app.use('/', groupRoutes);
 app.use('/incidents', incidentsRoutes);
 app.use('/newsletter', newsletterRoutes);
 app.use('/public', publicRoutes);
+// Alias para el JSON que consume la propia SPA cuando su URL está ocupada por
+// una página (`/public/organizers`). Mismas rutas de solo lectura.
+app.use('/api/public', publicRoutes);
 
 // ── Static assets + SPA fallback ────────────────────────────────────
-const API_PREFIXES = ['/auth/', '/public/', '/tournaments/', '/players/', '/fide/', '/stats/', '/health', '/pairings/', '/rounds/', '/membership/', '/validation/', '/stripe/', '/api/v1/', '/external/', '/webhooks/', '/api-keys/', '/import/', '/notifications/', '/leagues/', '/matches/', '/teams/', '/team_members/', '/groups/', '/incidents/', '/newsletter/', '/discover/', '/ai/'];
+const API_PREFIXES = ['/auth/', '/public/', '/api/public/', '/tournaments/', '/players/', '/fide/', '/stats/', '/health', '/pairings/', '/rounds/', '/membership/', '/validation/', '/stripe/', '/api/v1/', '/external/', '/webhooks/', '/api-keys/', '/import/', '/notifications/', '/leagues/', '/matches/', '/teams/', '/team_members/', '/groups/', '/incidents/', '/newsletter/', '/discover/', '/ai/'];
 app.use(express.static(config.clientDist));
 app.use((req, res, next) => {
   if (req.method === 'GET' && !API_PREFIXES.some((p) => req.path.startsWith(p))) {
