@@ -8,38 +8,57 @@ let TOKEN = localStorage.getItem('token');
 export function setToken(t) { TOKEN = t; if (t) localStorage.setItem('token', t); else localStorage.removeItem('token'); }
 export function getToken() { return TOKEN; }
 
-async function request(method, path, body) {
+const REQUEST_TIMEOUT_MS = 30000;
+
+async function request(method, path, body, { allowHtml = false } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (TOKEN) headers['Authorization'] = `Bearer ${TOKEN}`;
 
-  // Try network first
+  // Solo un rechazo de `fetch` significa "no llegó respuesta": es el único
+  // caso en el que encolamos una mutación o servimos desde la caché.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+  let res;
   try {
-    const res = await fetch(`${BASE}${path}`, {
+    res = await fetch(`${BASE}${path}`, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
+      signal: ctrl.signal,
     });
-    if (!res.ok) {
-      let msg;
-      try { const j = await res.json(); msg = j.error; } catch { msg = `Error ${res.status}`; }
-      throw { status: res.status, message: msg };
-    }
-    const text = await res.text();
-    try { return JSON.parse(text); } catch { return text; }
   } catch (err) {
-    // If it's a network error (offline) or 202 queued response from SW
-    if (err.status === undefined || err.status === 503) {
-      // Mutation: add to offline queue
-      if (method !== 'GET') {
-        await addToQueue(method, `${BASE}${path}`, body);
-        return { ok: true, queued: true, message: 'Operación encolada para sincronizar.' };
-      }
-      // GET: try cache
-      const cached = await offlineDB.cacheGet(path);
-      if (cached) return cached.data;
+    clearTimeout(timer);
+    if (err?.name === 'AbortError') {
+      throw { status: 0, message: `El servidor tardó más de ${REQUEST_TIMEOUT_MS / 1000} s en responder.` };
     }
+    if (method !== 'GET') {
+      await addToQueue(method, `${BASE}${path}`, body);
+      return { ok: true, queued: true, message: 'Operación encolada para sincronizar.' };
+    }
+    const cached = await offlineDB.cacheGet(path);
+    if (cached) return cached.data;
     throw err;
   }
+  clearTimeout(timer);
+
+  const text = await res.text();
+  if (res.status === 503 && method === 'GET') {
+    const cached = await offlineDB.cacheGet(path);
+    if (cached) return cached.data;
+  }
+  if (!res.ok) {
+    let msg;
+    try { msg = JSON.parse(text).error; } catch { /* cuerpo no JSON */ }
+    throw { status: res.status, message: msg || `Error ${res.status}` };
+  }
+  // Un rewrite de API que no existe acaba en el catch-all de la SPA: llega
+  // 200 con HTML y el llamador lo tomaría por la respuesta del endpoint.
+  // Los únicos dos métodos que piden HTML de verdad (boletín y reporte FIDE)
+  // pasan `allowHtml`.
+  if (!allowHtml && (res.headers.get('content-type') || '').includes('text/html')) {
+    throw { status: res.status, message: `La API devolvió HTML en lugar de JSON (${path}).` };
+  }
+  try { return JSON.parse(text); } catch { return text; }
 }
 
 // Listen for SW messages to trigger queue sync
@@ -114,9 +133,9 @@ export const api = {
 
   exportTrf: (tid) => request('GET', `/tournaments/${tid}/trf`),
   fideSubmit: (tid) => request('POST', `/fide/submit/${tid}`),
-  fideReport: (tid) => request('GET', `/fide/report/${tid}`),
+  fideReport: (tid) => request('GET', `/fide/report/${tid}`, null, { allowHtml: true }),
   scheduleRound: (rid, scheduled_at, duration) => request('PATCH', `/rounds/${rid}/schedule`, { scheduled_at, duration }),
-  bulletin: (tid) => request('GET', `/tournaments/${tid}/bulletin`),
+  bulletin: (tid) => request('GET', `/tournaments/${tid}/bulletin`, null, { allowHtml: true }),
 
   fideSearch: (q) => request('GET', `/fide/search?q=${encodeURIComponent(q)}`),
   fideImport: (fideId) => request('POST', `/fide/import/${fideId}`),
@@ -149,11 +168,8 @@ export const api = {
   markAllRead: () => request('PATCH', '/notifications/read-all'),
   markOneRead: (id) => request('PATCH', `/notifications/${id}/read`),
 
-  // ── Discover / Directorio (V2 — con fallback local si el backend no los sirve) ──
+  // ── Discover / Ajustes de notificaciones ──
   discover: () => request('GET', '/discover'),
-  searchTournaments: (params = {}) => request('GET', `/tournaments/search?${new URLSearchParams(params)}`),
-  getDirectory: (params = {}) => request('GET', `/directory?${new URLSearchParams(params)}`),
-  followEntity: (kind, id) => request('POST', '/directory/follow', { kind, entity_id: id }),
   getNotifySettings: () => request('GET', '/notifications/settings'),
   updateNotifySettings: (data) => request('PATCH', '/notifications/settings', data),
   testTelegram: (token, chatId) => request('POST', '/notifications/test-telegram', { token, chatId }),
