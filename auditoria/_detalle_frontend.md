@@ -149,9 +149,10 @@ Un `TypeError` (hacer `res.json()` sobre HTML, variable indefinida) llega aquí 
 - `components/SWUpdatePrompt.jsx` es **código muerto**: escucha `window.addEventListener('sw-update')` (línea 12) y nadie hace `dispatchEvent` (grep = 0). El aviso elegante existe en el repo pero nunca se dispara; manda el reload brutal.
 - **Arreglo:** quitar el auto-`SKIP_WAITING`, despachar el evento desde `main.jsx` y activar el prompt ya escrito.
 
-### CF-10 · ALTO · primera carga: 5 idiomas + ChatBot + corpus de Leyes FIDE van en el chunk bloqueante
-- `client/src/i18n/context.jsx:2-6` importa `es/en/fr/de/pt` de forma estática (165 KB de fuente) y `App.jsx:8` importa `ChatBot.jsx` (821 líneas) sin `lazy()`. Verificado en el bundle: `dist/assets/index-DYC_crqD.js` contiene `Einstellungen`, `Tournoi`, `chat.greeting` **y** el corpus de las Leyes FIDE a la vez.
+### CF-10 · ALTO · primera carga: 5 idiomas + ChatBot van en el chunk bloqueante (y el corpus de las Leyes FIDE **no**, ver corrección)
+- `client/src/i18n/context.jsx:2-6` importa `es/en/fr/de/pt` de forma estática (165 KB de fuente) y `App.jsx:8` importa `ChatBot.jsx` (821 líneas) sin `lazy()`. Verificado en el bundle: `dist/assets/index-DYC_crqD.js` contiene `Einstellungen`, `Tournoi` y `chat.greeting` a la vez. ~~y el corpus de las Leyes FIDE~~ — **eso último era falso**, ver la corrección dos bullets más abajo.
 - **487 KB crudo / 150 KB gzip** de JS inicial, más 77 KB de CSS → ~163 KB gzip en el camino crítico. `vite.config.js` no define `build.rollupOptions.manualChunks`.
+- **Corrección (2026-11-11, al borrar CF-28):** el tercer elemento de esta fila —el corpus de las Leyes FIDE— **nunca estuvo en el chunk bloqueante**. Buscando sus cadenas distintivas en los artefactos (`Aprobadas por la Asamblea General FIDE`, `E012023`, `Conocimiento Base para el`) el resultado es **0 coincidencias con y sin el corpus en el árbol**: lo único que contiene el bundle es la frase de una FAQ del ChatBot, «Leyes FIDE 2023 vigentes desde el 01/01/2023», que es lo que hizo creer que el fichero de 27 KB entraba. `data/fide-laws-2023.js` solo lo importaba `ArbiterAssistant`, que nadie montaba. El presupuesto de CF-10 es, por tanto, 27 KB de fuente **menos** de lo que decía esta fila: quedan los 5 locales y el ChatBot.
 - **Arreglo:** `lazy()` del ChatBot, `import()` dinámico del locale activo, `manualChunks` para i18n.
 
 ### CF-11 · ALTO · ✅ **CERRADA (`87147e9`, desplegada y medida 2026-11-11)** · `client/src/pages/TournamentDetail.jsx:9` → chunk de 1,47 MB (430 KB gzip)
@@ -162,7 +163,7 @@ Un `TypeError` (hacer `res.json()` sobre HTML, variable indefinida) llega aquí 
 1. **CF-46 ya había vaciado media librería** sin querer: `exceljs` y `file-saver` estaban importados **y no se usaban** (`Workbook`/`saveAs`); al limpiarlos en `b1ca029` salen del grafo completo y entra `xlsx`, que es lo que el código realmente invocaba 42 veces.
 2. El import pasa a `await import('../utils/exportUtils.js')` dentro del `ExportMenu`, con un helper `exportAs(name, ...args)` que resuelve la función por nombre y cae en `toast.error` si el chunk no llega. Las 17 opciones del menú usan el helper.
 
-Resultado en `client/dist`: `TournamentDetail-*.js` de **1,47 MB a 82.086 B (17.212 B gzip)** y `exportUtils-*.js` convertido en un chunk **bajo demanda de 729.190 B (235.312 B gzip)**. Verificado en el host canónico comparando los hashes de contenido servidos con el build local. Nota honesta sobre el presupuesto de CF-10: su arreglo **no** baja el chunk inicial — sigue en 488.530 B crudos / 151.011 B gzip, los mismos ~487 KB / ~150 KB de la medición original, porque mover peso de una ruta ya diferida no toca el crítico: en el crítico siguen los 5 locales, el ChatBot y el corpus de las Leyes FIDE. La otra mitad de la palanca 4 sigue viva.
+Resultado en `client/dist`: `TournamentDetail-*.js` de **1,47 MB a 82.086 B (17.212 B gzip)** y `exportUtils-*.js` convertido en un chunk **bajo demanda de 729.190 B (235.312 B gzip)**. Verificado en el host canónico comparando los hashes de contenido servidos con el build local. Nota honesta sobre el presupuesto de CF-10: su arreglo **no** baja el chunk inicial — sigue en 488.530 B crudos / 151.011 B gzip, los mismos ~487 KB / ~150 KB de la medición original, porque mover peso de una ruta ya diferida no toca el crítico: en el crítico siguen los 5 locales y el ChatBot (y **solo** eso — el corpus de las Leyes FIDE nunca entró, ver la corrección en CF-10). La otra mitad de la palanca 4 sigue viva.
 
 ### CF-35 · ALTO · canonical canibalizado — en www, que tras P0-a queda fuera del objetivo; lo que sí aplica a este repo es la segunda línea
 - En `www.chessorganizers.com`, **todas las rutas** llevan `<link rel="canonical" href="https://www.chessorganizers.com/">` en el HTML inicial → `/pricing`, `/directory`, `/search` jamás posicionan. El `sitemap.xml` real tiene 7 URLs (`/`, `/kings-chess-events`, `/help`, `/contact`, `/privacy`, `/terms`, `/cookies`) y **no incluye** las páginas comerciales. **No es trabajo de este repo** (P0-a): en `*.vercel.app` el fallo equivalente es que **solo `Landing.jsx:64` emite canonical** — ver CF-17.
@@ -302,8 +303,28 @@ grep = 1. Ninguna con `width`/`height` → CLS en listas públicas (`PublicTourn
 
 **Cierre.** Recuento vivo con `grep` sobre `client/src`: `<img>` de **1/19 a 9/20** con `loading="lazy"` (+ `decoding="async"`), `width`/`height` explícitos de **0 a 5** (banderas 16×12 de `DigitalSignageView`, el QR y el logo de `TournamentDetail`), y **0** instancias de `.src=''`: los dos manejadores (`TournamentDetail.jsx:1005,1021`, tras el renumberado) ahora hacen `style.display='none'`, que es lo que pretendían y no re-lanza `error` en bucle. Lo que **no** se ha medido es el CLS resultante — hace falta Lighthouse en 4G simulada (criterio 2 de P6).
 
-### CF-28 · BAJO · 8 módulos huérfanos
+### CF-28 · BAJO · ✅ **CERRADA (borrado el 2026-11-11, orden directa del usuario)** · 8 módulos huérfanos
 `components/ArbiterAssistant.jsx` (RAG local sobre `data/fide-laws-2023.js`, 27 KB), `components/FideComplianceMode.jsx`, `components/DigitalSignageView.jsx`, `components/Dashboard/{LiveBroadcastPanel,PastTournamentsFeed,PendingTournamentsFeed}.jsx`, `utils/officialDocumentGenerator.js`, `utils/xgPredictiveCopilot.js`. `ArbiterAssistant` duplica el ChatBot y nadie lo monta.
+
+**Cierre (2026-11-11, borrados).** Antes de tocar nada, re-verificación de referencias: cada uno de los 8 nombres aparece **solo en su propio archivo** en todo `client/src` + `client/index.html` + `api` (grep), con `react/jsx-uses-vars` ya activo desde `6591db7` — que es lo que hace fiable esta comprobación, porque hasta entonces `no-unused-vars` declaraba huérfano también a todo componente montado como `<Etiqueta />`. Borrados **11** ficheros, 101.854 B, 2.639 líneas:
+
+| Fichero | B | por qué |
+|---|---|---|
+| `components/DigitalSignageView.jsx` + `.css` | 24.500 + 9.517 | de los 8 |
+| `components/FideComplianceMode.jsx` + `.css` | 7.004 + 2.912 | de los 8 |
+| `components/ArbiterAssistant.jsx` | 11.800 | de los 8 |
+| `utils/officialDocumentGenerator.js` | 7.573 | de los 8 |
+| `components/Dashboard/PendingTournamentsFeed.jsx` | 3.517 | de los 8 |
+| `utils/xgPredictiveCopilot.js` | 3.347 | de los 8 |
+| `components/Dashboard/PastTournamentsFeed.jsx` | 3.023 | de los 8 |
+| `components/Dashboard/LiveBroadcastPanel.jsx` | 1.447 | de los 8 |
+| `data/fide-laws-2023.js` | 27.214 | **huérfano en cascada**: su único importador era `ArbiterAssistant` |
+
+**No estaban en los 8 y también se fueron:** `data/fide-laws-2023.js` (moría con su único consumidor) y los dos `.css` colgados de los componentes borrados — eran los dos únicos importadores y ningún otro módulo los referenciaba.
+
+**Prueba de que vienen de otro proyecto** (y de que no se podían montar aunque se quisiera): `DigitalSignageView.jsx` importa `../../firebase/firebase`, `../../services/roundNormalization` y `react-i18next`; `FideComplianceMode.jsx` importa `../../services/trfService` y `react-i18next`. **Ninguna de esas rutas existe** en `client/` — no hay `client/services/` ni `client/firebase/` — y `firebase`/`react-i18next` **no están** en `client/package.json`. Son residuos del fork del que salió este cliente: habrían roto el build en el momento en que alguien los importara.
+
+**Efecto real sobre lo que descarga un usuario, medido con A/B** (mismo árbol, build con los 11 ficheros y sin ellos, `npm run build` es determinista — verificado en dos pasadas consecutivas): **63 chunks antes y 63 después**, misma lista de nombres, y **todos los JS byte a byte del mismo tamaño** (`index` 488.530 B, `TournamentDetail` 82.086 B en ambos casos). La única diferencia es el CSS: **78.146 → 76.668 B (−1.478 B)**, porque el `content` de `tailwind.config.js:3` (`./src/**/*.{jsx,js}`) escanea también los huérfanos y generaba utilidades que nadie usa. Los hashes de todos los artefactos cambian por el mapeo interno de nombres de chunk, no por contenido. **Consecuencia:** `npm run build` + `npm run lint` (0 errores, 55 avisos, 4 menos que antes) en verde, y **no hace falta desplegar nada**: lo servido es idéntico salvo 1,5 KB de CSS.
 
 ### CF-29 · BAJO · rutas duplicadas y un `slug` que no existe
 `/newsletter` y `/newsletters` (`App.jsx:124-125`) más sus clones bajo `/app` (149-150) apuntan al mismo componente; `SearchPage` y `DirectoryPage` están montadas pública y privada (119-120 / 138-139). `/t/:slug` (`App.jsx:121`) promete slugs: `DashboardPro.jsx:104` y `EventPage.jsx:83` escriben `t.slug || t.id`, pero **`slug` no es columna de `tournaments`** (solo de `membership_plans`, `supabase/migration.sql:218`) → siempre cae al id y no hay URL semántica indexable.
