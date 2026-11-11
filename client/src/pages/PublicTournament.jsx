@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import { api } from '../api/client.js';
 import { useI18n } from '../i18n/context.jsx';
 import QRCode from '../components/QRCode.jsx';
