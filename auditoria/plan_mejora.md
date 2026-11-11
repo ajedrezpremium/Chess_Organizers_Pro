@@ -4,7 +4,7 @@
 [`_detalle_backend_rutas.md`](_detalle_backend_rutas.md) (57 entradas: 8 CRÍTICO · 21 ALTO · 19 MEDIO · 9 BAJO),
 [`_detalle_infra.md`](_detalle_infra.md) (45 entradas: 7 CRÍTICA · 19 ALTA · 18 MEDIA · 1 BAJA) y
 [`_detalle_frontend.md`](_detalle_frontend.md) (39 entradas: 8 CRÍTICO · 11 ALTO · 13 MEDIO · 7 BAJO).
-**Total consolidado:** 141 entradas · **23 críticas** · **51 altas** · 50 medias · 17 bajas.
+**Total consolidado:** 142 entradas · **23 críticas** · **51 altas** · 51 medias · 17 bajas. (La 142 es `CF-44`, MEDIO, detectada el 2026-11-11 al verificar CF-01: todavía **sin fase asignada** porque su arreglo es de backend — ver `_detalle_frontend.md` §6.)
 *Conteos reproducibles desde los cuerpos de cada documento (encabezados `###` y viñetas de hallazgo, deduplicados por ID), no desde sus cabeceras: `_detalle_backend_rutas.md:5` anuncia 58 hallazgos con 9 críticos y 19 medios, y su cuerpo tiene 57 con 8 críticos (F-01…F-08); `_detalle_infra.md:403` lista 7 IDs en la fila de "6" críticos y su tabla de resumen suma 39 de las 45 entradas numeradas (le falta el #15 en la fila de Altas). Las cabeceras de los dos documentos de noviembre deberían corregirse a la par que se ataca cada fase.*
 **Cómo leer esto:** el orden no es el de la lista de hallazgos, es el de dependencia. `P1` antes que `P5` porque no tiene sentido indexar un directorio cuya fuente de datos está por decidir.
 
@@ -17,7 +17,7 @@
 | Integridad competitiva / autorización | F-01…F-08, F-09…F-23, infra #19–#23, CF-08 | cualquier usuario reescribe resultados, borra actas, se hace admin; los pagos de Stripe no activan membresías | **P2** |
 | Fuente de verdad y esquema | infra #1–#10, #14–#18, CF-34 | `migrate()` crea 5 de 19 tablas con DDL divergente del real; el catálogo público está vacío sobre una base conectada | **P1** |
 | Topología de despliegue | CF-32, CF-33, CF-36, CF-42, infra #27–#32, #37 | `/robots.txt` y `/sitemap.xml` devuelven HTML; `/health` miente; Docker empaqueta el fork obsoleto; sin CI | **P4** |
-| Crashers de cliente | CF-01, CF-02, CF-07, CF-43 | 8 páginas/paneles revientan; **2 ya en producción** (`dc50baf` + deploy 2026-11-11), quedan 6 latentes + CF-01 | **P3** |
+| Crashers de cliente | CF-01, CF-02, CF-07, CF-43 | 8 páginas/paneles revientan; **2 ya en producción y verificados** (`dc50baf`, 2026-11-11), **CF-01 arreglado esperando despliegue**, quedan 5 latentes de CF-07. **Ninguno de los restantes se puede reproducir sin el primer torneo real** (P0-b) | **P3** |
 | Visibilidad (SEO + i18n) | CF-03, CF-16, CF-17, CF-04 | CSR puro, 806 B de index sin metas, sin robots/sitemap/JSON-LD, landing solo en español | **P5** |
 | Rendimiento | CF-10, CF-11, CF-05, infra #36, #43–#45 | 1,47 MB en el chunk de torneo; 163 KB gzip en el crítico de la home | **P6** |
 | Accesibilidad y deuda | CF-18…CF-30, infra #8, backend F-49…F-57 | WCAG, módulos huérfanos, endpoints muertos | **P7** |
@@ -114,7 +114,7 @@ Vuelta de tuerca a las sondas, ya con `*.vercel.app` como único objetivo. Cuatr
 | IDs | Trabajo | Esf. |
 |---|---|---|
 | **CF-43** ✅ | **Cerrado: hecho en `dc50baf`, en producción** (deploy CLI 2026-11-11 03:58 UTC, sin `git push` — ver CF-43 en `_detalle_frontend.md`) **y verificado con sesión real.** `/app/dashboard-pro` (entrada "Panel" del menú lateral, `Layout.jsx:52`) caía al `ErrorBoundary` en el primer render: `useDiscover.js:7` inicializa con `LIVE_SEED` poblado, y `LiveBar.jsx:20` + `UpcomingPanel.jsx:20` ensombrecían la `t` de i18n sobre una lista que **nunca** está vacía (`services/discover.js:89-90` garantiza que la rama API tampoco la devuelve vacía). Probado en el bundle vivo: el chunk desplegado es idéntico byte a byte al build corregido. | S (6 líneas) |
-| CF-01 | `client/src/pages/PublicTournament.jsx:80` usa `<Helmet>` sin importar `react-helmet-async` → `ReferenceError` en `/public/tournament/:id`, la URL que se comparte por WhatsApp. Es el **único JSX indefinido de los 98 archivos** del cliente (AST verificado). | S (1 línea) |
+| CF-01 ✅ | `client/src/pages/PublicTournament.jsx:80` usa `<Helmet>` sin importar `react-helmet-async` → `ReferenceError` en `/public/tournament/:id`, la URL que se comparte por WhatsApp. Es el **único JSX indefinido de los 98 archivos** del cliente (AST verificado). **Import añadido y probado en el chunk local** (A/B del artefacto en CF-01 de `_detalle_frontend.md`); pendiente de desplegar, y el render sigue sin poder comprobarse hasta P0-b porque la rama necesita un torneo que cargue. | S (1 línea) |
 | CF-02 + CF-07 | `t` de i18n ensombrecida por el parámetro del `map` en 8 archivos → `TypeError: t is not a function`: `pages/PublicTournamentsList.jsx:132` (143/147/150), `pages/PublicPlayerProfile.jsx:87` (95/103), `pages/ArbiterTournamentsList.jsx:41` (49/53), `pages/PlayerDashboard.jsx:85` (95,115-118), `pages/DashboardPro.jsx:90` (102-104), `components/Discover/LiveBar.jsx:20`, `components/Discover/UpcomingPanel.jsx:20`. Renombrar a `(tr)`. **Los dos de `components/Discover/` ya están hechos (CF-43, `dc50baf`) → quedan 6.** **Falsos positivos descartados:** `ChatBot.jsx:85 buildFAQ(t)` y `PublicTournament.jsx:214` sí funcionan. | S (6 renombrados) |
 | CF-30 | `client/package.json:6-10` no tiene ESLint ni Prettier ni tests. `no-undef` + `no-shadow` sobre `t` habrían bloqueado **los 8 anteriores en el commit**. Añadir scripts + config + `lint` en CI. | M |
 | infra #37 + CF-30 | `.gitignore:15` excluye `.github/workflows/` → el workflow existe en disco pero **nunca se publica**. Sacar el patrón, commitear `ci.yml` (lint + build + smoke). | S |
@@ -123,7 +123,7 @@ Vuelta de tuerca a las sondas, ya con `*.vercel.app` como único objetivo. Cuatr
 
 **Criterio de aceptación:**
 1. ✅ **CUMPLIDO (2026-11-11):** **CF-43, el único comprobable sin sembrar nada:** entrar con una cuenta recién creada y abrir "Panel" en el menú lateral (`/app/dashboard-pro`) → la página renderiza, sin `ErrorBoundary` y con la consola limpia. Antes de `dc50baf` caía con `TypeError: t is not a function` en el primer render. Arreglado, desplegado vía CLI y **verificado con sesión real por el usuario**.
-2. `curl -s <url>/public/tournament/<id real>` + navegador: sin `ErrorBoundary`, con `<title>` correcto.
+2. `curl -s <url>/public/tournament/<id real>` + navegador: sin `ErrorBoundary`, con `<title>` correcto. **Depende de P0-b:** no existe ni un `id` real que cargar, así que esta comprobación no se puede hacer todavía (lo que sí está hecho es el A/B del bundle, que no necesita datos).
 3. `/public` y `/public/players/:id` renderizan con datos reales (cargar 1 torneo semilla y comprobar).
 4. `npm run lint` en verde en CI, con `no-undef` y `no-shadow` activos, y el pipeline bloqueando el merge. El canario era `LiveBar.jsx:20`, pero `dc50baf` ya lo renombró: a partir de ahora hay que demostrar `no-shadow` con un fixture de prueba (un `.map((t) => t('x'))` en un archivo de test) o, mientras queden, con los 6 restantes de CF-07.
 5. Un 500 del API muestra error en la UI, no "guardado".
@@ -237,7 +237,7 @@ Orden que propongo, en escalones:
 | Orden | Trabajo | IDs | Esf. |
 |---|---|---|---|
 | 1 | ✅ **cerrado** (`dc50baf` + deploy + verificado con sesión real, 2026-11-11) — los 2 renombrados de `LiveBar`/`UpcomingPanel`, la página del menú lateral que estaba caída. | **CF-43** (+CF-07) | <30 min |
-| 2 | import de `Helmet` que faltaba | CF-01 | minutos |
+| 2 | ✅ import de `Helmet` que faltaba (hecho y probado en el chunk local; queda desplegar + el render con un torneo real) | CF-01 | minutos |
 | 3 | los 6 renombrados restantes de `t` | CF-02, CF-07 | <1 h |
 | 4 | ignorar `role` en el registro | F-05, infra #20 | <1 h |
 | 5 | rewrites `/groups`, `/team_members` y `/health/warm` | CF-06, CF-41 | <1 h |

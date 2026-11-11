@@ -2,8 +2,8 @@
 
 **Fecha:** 2026-11-10 · **Método:** auditoría estática sobre `client/**` **más verificación contra la producción real** (curl + navegador headless + AST propio con `acorn-jsx`).
 **Alcance:** `client/src/**`, `client/index.html`, `client/public/**`, `client/vite.config.js`, `vercel.json`, y lo que el navegador recibe de los despliegues.
-**IDs:** `CF-xx` para todos los hallazgos de esta auditoría, sin solaparse con `F-xx` de [`_detalle_backend_rutas.md`](_detalle_backend_rutas.md) ni con los numerados de [`_detalle_infra.md`](_detalle_infra.md). `CF-01`…`CF-11` y `CF-16`…`CF-30` salen del código (secciones 2-5); `CF-31`…`CF-43` salen de ejecutar contra producción o de verificar contra el artefacto desplegado (sección 6). Los `CF-34`…`CF-37`, `CF-41`, `CF-42` y `CF-43` se desarrollan también en la sección 3 porque son código confirmado por la ejecución. **No hay `CF-12`…`CF-15`**: eran duplicados de `CF-31`…`CF-41` y se retiraron al renumerar.
-**Total:** 39 hallazgos únicos — 26 de código + 13 verificados en producción, de los cuales 7 (`CF-34`…`CF-37`, `CF-41`, `CF-42`, `CF-43`) están también desarrollados en el cuerpo. Por severidad: **8 CRÍTICO · 11 ALTO · 13 MEDIO · 7 BAJO**. Contado sobre los encabezados `###` y las viñetas de la sección 6, deduplicando por ID — no desde las cabeceras.
+**IDs:** `CF-xx` para todos los hallazgos de esta auditoría, sin solaparse con `F-xx` de [`_detalle_backend_rutas.md`](_detalle_backend_rutas.md) ni con los numerados de [`_detalle_infra.md`](_detalle_infra.md). `CF-01`…`CF-11` y `CF-16`…`CF-30` salen del código (secciones 2-5); `CF-31`…`CF-44` salen de ejecutar contra producción o de verificar contra el artefacto desplegado (sección 6). Los `CF-34`…`CF-37`, `CF-41`, `CF-42` y `CF-43` se desarrollan también en la sección 3 porque son código confirmado por la ejecución. **No hay `CF-12`…`CF-15`**: eran duplicados de `CF-31`…`CF-41` y se retiraron al renumerar.
+**Total:** 40 hallazgos únicos — 26 de código + 14 verificados en producción, de los cuales 7 (`CF-34`…`CF-37`, `CF-41`, `CF-42`, `CF-43`) están también desarrollados en el cuerpo. Por severidad: **8 CRÍTICO · 11 ALTO · 14 MEDIO · 7 BAJO**. Contado sobre los encabezados `###` y las viñetas de la sección 6, deduplicando por ID — no desde las cabeceras.
 
 ---
 
@@ -46,7 +46,7 @@ Dos efectos inmediatos sobre el plan:
 
 ## 2. CRÍTICO
 
-### CF-01 · CRÍTICO · `client/src/pages/PublicTournament.jsx:80` — `<Helmet>` usado sin importar: la página pública que se comparte revienta
+### CF-01 · CRÍTICO · ✅ **ARREGLADO localmente (import añadido, compilado y probado en el chunk local) — pendiente de desplegar** · `client/src/pages/PublicTournament.jsx:80` — `<Helmet>` usado sin importar: la página pública que se comparte revienta
 - **Evidencia:** los imports son `react`, `react-router-dom`, `api`, `i18n`, `QRCode`, `OfflineIndicator`, `LiveStreamEmbed` (`PublicTournament.jsx:1-7`). No hay `react-helmet-async`. El AST con alcance propio recorre los 98 archivos de `client/src` y este es **el único JSX indefinido del repo entero**:
   ```
   pages/PublicTournament.jsx → Helmet @ línea 80
@@ -55,6 +55,18 @@ Dos efectos inmediatos sobre el plan:
 - **Impacto:** `/public/tournament/:id` — la URL que un organizador comparte por WhatsApp/X y la única que Google debería indexar de un torneo — lanza `ReferenceError: Helmet is not defined` y cae en el `ErrorBoundary` en cuanto carga el torneo.
 - **Arreglo:** `import { Helmet } from 'react-helmet-async';`. Una línea.
 - **Por qué no se ve hoy:** no hay ni un torneo indexable en el despliegue canónico — `GET /public/tournaments` → `{"tournaments":[],"total":"0"}` medido seis veces seguidas (2026-11-10), y `/public/organizers` → `[]`. El listado público se renderiza vacío y el `<Helmet>` de la página de detalle **nunca se monta**. Es un crasher latente que se activa con el primer torneo real que alguien abra.
+- **Prueba A/B en el artefacto (2026-11-11), y por qué es concluyente sin necesitar un torneo:** un identificador usado sin importar es un **global libre**, y el minificador no lo renombra porque no hay declaración que renombrar. El chunk que sirve producción hoy (`PublicTournament-BdkwePQD.js`, 35.865 B) lo deja escrito:
+  ```
+  import{l as H,h as v,r as m,c as _,j as e,b as C}from"./index-BMVRDY00.js";
+  … return e.jsxs(e.Fragment,{children:[e.jsxs(Helmet,{children:[e.jsxs("title",…
+  ```
+  Sin `Helmet` en la lista de imports → `ReferenceError` en cuanto se monta la rama. El chunk local ya corregido (`PublicTournament-CrJmED7o.js`, 35.867 B) importa el binding y lo usa renombrado:
+  ```
+  import{l as I,h as v,r as m,c as _,j as e,b as C,H as W}from"./index-CPHxMikL.js";
+  … return e.jsxs(e.Fragment,{children:[e.jsxs(W,{children:[e.jsxs("title",…
+  ```
+  Contador de literales `Helmet` sin renombrar: **1 en el roto, 0 en el corregido**. Barrido de los 98 archivos: ningún otro usa `<Helmet` sin importarlo.
+- **No verificado en vivo:** la rama del `<Helmet>` solo se evalúa con un torneo que carga (`PublicTournament.jsx:65`, si `tournament` es `null` se queda en el spinner y si hay error pinta el bloque `notFound` de la 54). Con el catálogo vacío no hay URL viva que lo monte, así que la comprobación real queda pendiente de P0-b.
 
 ### CF-02 · CRÍTICO · `client/src/pages/PublicTournamentsList.jsx:132` — `t` de i18n ensombrecida → `TypeError: t is not a function`
 - **Evidencia:**
@@ -311,6 +323,7 @@ Comandos: `curl -sI`/`curl -s` contra ambos hosts, `nslookup` en 3 resolvers, y 
 - **CF-41 · BAJO** — el cron de calentamiento de Vercel no calienta nada: pide HTML en lugar de ejecutar la función (desarrollado en §3, con las correcciones que esto implica sobre CF-40).
 - **CF-42 · MEDIO** — "200 con HTML" tiene **dos** causas distinguibles por `x-vercel-cache`: `HIT` = catch-all estático de Vercel (faltan rewrites), `MISS` = la función corrió y su guard de SPA sirvió `index.html` (rutas API sin barra final fuera de `API_PREFIXES`). Desarrollado en §3.
 - **CF-43 · CRÍTICO · ✅ cerrado** (`dc50baf`, desplegado y verificado con sesión real el 2026-11-11) — `/app/dashboard-pro` caía **sin datos y sin decidir nada**: `useDiscover.js:7` arranca con el seed poblado, `LiveBar.jsx:20` / `UpcomingPanel.jsx:20` ensombrecen la `t` de i18n sobre una lista que nunca está vacía, y la ruta está en el menú lateral (`Layout.jsx:52`). Es la verificación en producción que invalida el "todos los crashers son latentes" de CF-07. Desarrollado en §3.
+- **CF-44 · MEDIO · NUEVO (2026-11-11, durante la verificación de CF-01)** — `GET /public/tournaments/:id` **no responde nunca** si el `id` no cabe en un `bigint` de Postgres: con `abc`, con un UUID (`123e4567-e89b-…`) y con 22 dígitos la conexión se queda **15-20 s sin emitir una sola cabecera** (`curl` → `code=000`, `ttfb=0.000`), mientras que `/public/tournaments/42` y `/public/tournaments/999999` devuelven `404 {"error":"Torneo no encontrado"}` en 1,7-1,9 s. Es decir: el coste de la comprobación está del lado del **ancho de banda del número**, no de la existencia de la fila. Los ids reales de esta app son `SERIAL` (`api/_src/db/schema.js:28-29` **y** `supabase/migration.sql:26-27`, los dos DDL de acuerdo por una vez), así que **no es la ruta normal de un usuario**: lo golpean enlaces rotos, erratas compartidas y el barrido de bots/scanners. Lo que lo hace MEDIO y no BAJO es que cada uno de esos hits mantiene una invocación serverless viva hasta el timeout del propio Vercel, así que es una palanca de agotamiento de concurrencia barata para quien repita la petición. **No investigué la causa** (mi sospecha, sin probar: el camino de casteo/parseo del shim `api/_src/db/supabase.js` ante un parámetro que no convierte, con alguna promesa que nadie resuelve y sin timeout). **Aún no lo he convertido en fila del plan** porque su arreglo es investigación de backend, no de capa cliente.
 
 **No pudimos verificar:**
 - `vercel whoami/ls/inspect` fallan en esta máquina (`fetch failed` / npm dist-tags); la topología se inferó por DNS + ETags + bundles. **No confirmado** en qué proyecto Vercel vive www ni sus variables de entorno.
@@ -322,7 +335,7 @@ Comandos: `curl -sI`/`curl -s` contra ambos hosts, `nslookup` en 3 resolvers, y 
 
 ## 7. Las 5 palancas de la capa cliente
 
-1. **Los 8 crashers de `t`** (CF-01 + CF-02 + CF-07): una línea de `import` y siete renombrados de parámetro. Devuelven `/public/tournament/:id`, `/public`, `/public/players/:id`, el panel de árbitros y el dashboard pro. **Mayor impacto por línea tocada de toda la auditoría.** Seis son latentes porque el catálogo público no tiene ni un torneo (CF-34), pero **`LiveBar` y `UpcomingPanel` no lo eran**: su lista viene poblada por el seed local de `useDiscover.js:7`, así que `/app/dashboard-pro` caía al `ErrorBoundary` sin necesitar ningún dato (CF-43). **Esos 2 ya están renombrados, desplegados y verificados con sesión real (2026-11-11); quedan 6 + el `import` de CF-01.**
+1. **Los 8 crashers de `t`** (CF-01 + CF-02 + CF-07): una línea de `import` y siete renombrados de parámetro. Devuelven `/public/tournament/:id`, `/public`, `/public/players/:id`, el panel de árbitros y el dashboard pro. **Mayor impacto por línea tocada de toda la auditoría.** Seis son latentes porque el catálogo público no tiene ni un torneo (CF-34), pero **`LiveBar` y `UpcomingPanel` no lo eran**: su lista viene poblada por el seed local de `useDiscover.js:7`, así que `/app/dashboard-pro` caía al `ErrorBoundary` sin necesitar ningún dato (CF-43). **Esos 2 ya están renombrados, desplegados y verificados con sesión real (2026-11-11), y el `import` de CF-01 está añadido y probado en el chunk local (pendiente de desplegar). Quedan 6 renombrados, y ninguno de los 7 se puede reproducir en vivo hasta que haya un torneo real.**
 2. **Linter + CI antes que cualquier otra cosa** (CF-30 + infra #37): `eslint` con `no-undef`, `no-shadow` sobre `t` y `react-hooks/exhaustive-deps` en un workflow publicable. Es lo que evita reeditar esta misma lista dentro de tres meses.
 3. **Índice público real** (CF-03 + CF-17 + CF-16 + CF-32): pre-render de las 6 páginas públicas, `robots.txt`, `sitemap.xml` dinámico, JSON-LD, `hreflang` y rutas `/es|en|fr|de|pt/`, con `X-Robots-Tag: noindex` en `/app/*`. El canonical por ruta sale de `PUBLIC_URL`, que tras P0-a ya es el dominio correcto. Sin esto el directorio no genera tráfico orgánico.
 4. **Cortar el camino crítico** (CF-10 + CF-11): `lazy()` del ChatBot, locale con `import()`, `await import()` de `exportUtils` en el clic de exportar. Baja el chunk de `TournamentDetail` de 1,47 MB a casi nada y el JS inicial a la mitad, sin tocar diseño.
