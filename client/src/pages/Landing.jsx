@@ -214,7 +214,7 @@ export default function Landing() {
                 <Link key={t.id} to={`/public/tournament/${t.id}`}
                   className="bg-white dark:bg-fide-800 border dark:border-fide-700 rounded-xl p-5 hover:shadow-lg hover:border-fide-300 dark:hover:border-fide-600 transition group">
                   <div className="flex items-center gap-2 mb-2">
-                    {t.logo_url && <img src={t.logo_url} alt="" className="w-6 h-6 rounded object-contain" />}
+                    {t.logo_url && <img src={t.logo_url} alt="" loading="lazy" decoding="async" className="w-6 h-6 rounded object-contain" />}
                     <h3 className="font-bold text-sm dark:text-white truncate group-hover:text-fide-600 dark:group-hover:text-fide-300 transition-colors">{t.name}</h3>
                   </div>
                   <p className="text-xs text-gray-500 dark:text-fide-400">

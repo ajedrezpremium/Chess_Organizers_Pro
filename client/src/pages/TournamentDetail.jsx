@@ -6,7 +6,6 @@ import { CardSkeleton } from '../components/Skeleton.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import { useToast } from '../components/Toast.jsx';
 import QRCode from '../components/QRCode.jsx';
-import { exportStandingsPDF, exportPairingsPDF, exportCrosstablePDF, exportTournamentReportPDF, exportPGN, exportPlayersCSV, exportStandingsCSV, exportPairingsCSV, exportPlayersXLSX, exportStandingsXLSX, exportPairingsXLSX, exportCrosstableXLSX, exportTournamentReportXLSX, exportPerformanceXLSX, downloadQR, exportInitialListCSV, exportInitialListPDF, exportInitialListXLSX } from '../utils/exportUtils.js';
 import RatingCalculator, { calculateChange, getKFactor } from '../components/RatingCalculator.jsx';
 
 const CrossTable = lazy(() => import('../components/CrossTable.jsx'));
@@ -1003,7 +1002,7 @@ function SettingsTab({ tournament, onUpdate }) {
         <div className="flex items-start gap-4">
           <div className="w-20 h-20 rounded-xl border-2 border-dashed dark:border-fide-600 flex items-center justify-center overflow-hidden shrink-0 bg-white">
             {logo ? (
-              <img src={logo} alt="Logo" className="w-full h-full object-contain" onError={(e) => { e.target.src = ''; }} />
+              <img src={logo} alt="Logo" className="w-full h-full object-contain" onError={(e) => { e.target.style.display = 'none'; }} />
             ) : (
               <span className="text-2xl text-gray-400">♛</span>
             )}
@@ -1019,7 +1018,7 @@ function SettingsTab({ tournament, onUpdate }) {
         <div className="mt-6 flex items-start gap-4">
           <div className="w-40 h-20 rounded-xl border-2 border-dashed dark:border-fide-600 flex items-center justify-center overflow-hidden shrink-0 bg-gray-50 dark:bg-fide-900">
             {bannerUrl ? (
-              <img src={bannerUrl} alt="Banner" className="w-full h-full object-cover" onError={(e) => { e.target.src = ''; }} />
+              <img src={bannerUrl} alt="Banner" className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
             ) : (
               <span className="text-sm text-gray-400">Banner</span>
             )}
@@ -1275,7 +1274,7 @@ function SettingsTab({ tournament, onUpdate }) {
         <h4 className="text-xs font-semibold dark:text-fide-300 mb-2">{t('settings.preview')}</h4>
         <div className="rounded-lg overflow-hidden border dark:border-fide-700" style={{ background: secondary }}>
           <div className="flex items-center gap-3 px-4 py-3" style={{ background: `${primary}20` }}>
-            {logo ? <img src={logo} alt="" className="w-8 h-8 object-contain rounded" /> : <span style={{ color: primary }} className="text-lg">♛</span>}
+            {logo ? <img src={logo} alt="" loading="lazy" decoding="async" width={32} height={32} className="w-8 h-8 object-contain rounded" /> : <span style={{ color: primary }} className="text-lg">♛</span>}
             <span className="text-sm font-bold" style={{ color: primary }}>{tournament.name}</span>
           </div>
           <div className="px-4 py-2">
@@ -1580,6 +1579,13 @@ function ExportMenu({ tournament, rounds, standings, players, crosstab, onExport
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const { t } = useI18n();
+  const { toast } = useToast();
+
+  // jspdf, jspdf-autotable y xlsx pesan más que toda la página del torneo:
+  // entran en el chunk solo cuando se pulsa una opción del menú.
+  const exportAs = (name, ...args) => import('../utils/exportUtils.js')
+    .then((m) => m[name](...args))
+    .catch((e) => toast.error(`No se pudo generar el archivo (${e.message})`));
 
   useEffect(() => {
     const handleClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
@@ -1588,26 +1594,26 @@ function ExportMenu({ tournament, rounds, standings, players, crosstab, onExport
   }, []);
 
   const items = [
-    { label: `📄 PDF — ${t('standings.title')}`, action: () => { exportStandingsPDF(tournament, standings); setOpen(false); }, disabled: !standings },
-    { label: `📄 PDF — ${t('rounds.title')}`, action: () => { exportPairingsPDF(tournament, rounds); setOpen(false); }, disabled: !rounds || rounds.length === 0 },
-    { label: `📄 PDF — ${t('tv.crosstab')}`, action: () => { exportCrosstablePDF(tournament, crosstab); setOpen(false); }, disabled: !crosstab || !crosstab.players },
-    { label: `📄 PDF — ${t('export.report', 'Reporte Completo')}`, action: () => { exportTournamentReportPDF(tournament, standings, rounds, players, crosstab); setOpen(false); } },
+    { label: `📄 PDF — ${t('standings.title')}`, action: () => { exportAs('exportStandingsPDF', tournament, standings); setOpen(false); }, disabled: !standings },
+    { label: `📄 PDF — ${t('rounds.title')}`, action: () => { exportAs('exportPairingsPDF', tournament, rounds); setOpen(false); }, disabled: !rounds || rounds.length === 0 },
+    { label: `📄 PDF — ${t('tv.crosstab')}`, action: () => { exportAs('exportCrosstablePDF', tournament, crosstab); setOpen(false); }, disabled: !crosstab || !crosstab.players },
+    { label: `📄 PDF — ${t('export.report', 'Reporte Completo')}`, action: () => { exportAs('exportTournamentReportPDF', tournament, standings, rounds, players, crosstab); setOpen(false); } },
     { type: 'separator' },
-    { label: `📋 CSV — ${t('playersTab.title', { n: '' })}`, action: () => { exportPlayersCSV(tournament, players); setOpen(false); } },
-    { label: `📋 CSV — ${t('standings.title')}`, action: () => { exportStandingsCSV(tournament, standings); setOpen(false); }, disabled: !standings },
-    { label: `📋 CSV — ${t('rounds.title')}`, action: () => { exportPairingsCSV(tournament, rounds); setOpen(false); }, disabled: !rounds || rounds.length === 0 },
-    { label: `📋 CSV — ${t('export.initialList')}`, action: () => { exportInitialListCSV(tournament, players); setOpen(false); } },
+    { label: `📋 CSV — ${t('playersTab.title', { n: players.length })}`, action: () => { exportAs('exportPlayersCSV', tournament, players); setOpen(false); } },
+    { label: `📋 CSV — ${t('standings.title')}`, action: () => { exportAs('exportStandingsCSV', tournament, standings); setOpen(false); }, disabled: !standings },
+    { label: `📋 CSV — ${t('rounds.title')}`, action: () => { exportAs('exportPairingsCSV', tournament, rounds); setOpen(false); }, disabled: !rounds || rounds.length === 0 },
+    { label: `📋 CSV — ${t('export.initialList')}`, action: () => { exportAs('exportInitialListCSV', tournament, players); setOpen(false); } },
     { type: 'separator' },
-    { label: `📊 XLSX — ${t('standings.title')}`, action: () => { exportStandingsXLSX(tournament, standings); setOpen(false); }, disabled: !standings },
-    { label: `📊 XLSX — ${t('playersTab.title', { n: '' })}`, action: () => { exportPlayersXLSX(tournament, players); setOpen(false); } },
-    { label: `📊 XLSX — ${t('rounds.title')}`, action: () => { exportPairingsXLSX(tournament, rounds); setOpen(false); }, disabled: !rounds || rounds.length === 0 },
-    { label: `📊 XLSX — ${t('tv.crosstab')}`, action: () => { exportCrosstableXLSX(tournament, crosstab); setOpen(false); }, disabled: !crosstab || !crosstab.players },
-    { label: `📊 XLSX — ${t('export.reportComplete')}`, action: () => { exportTournamentReportXLSX(tournament, standings, rounds, players, crosstab); setOpen(false); } },
-    { label: `📊 XLSX — ${t('export.initialList')}`, action: () => { exportInitialListXLSX(tournament, players); setOpen(false); } },
+    { label: `📊 XLSX — ${t('standings.title')}`, action: () => { exportAs('exportStandingsXLSX', tournament, standings); setOpen(false); }, disabled: !standings },
+    { label: `📊 XLSX — ${t('playersTab.title', { n: players.length })}`, action: () => { exportAs('exportPlayersXLSX', tournament, players); setOpen(false); } },
+    { label: `📊 XLSX — ${t('rounds.title')}`, action: () => { exportAs('exportPairingsXLSX', tournament, rounds); setOpen(false); }, disabled: !rounds || rounds.length === 0 },
+    { label: `📊 XLSX — ${t('tv.crosstab')}`, action: () => { exportAs('exportCrosstableXLSX', tournament, crosstab); setOpen(false); }, disabled: !crosstab || !crosstab.players },
+    { label: `📊 XLSX — ${t('export.reportComplete')}`, action: () => { exportAs('exportTournamentReportXLSX', tournament, standings, rounds, players, crosstab); setOpen(false); } },
+    { label: `📊 XLSX — ${t('export.initialList')}`, action: () => { exportAs('exportInitialListXLSX', tournament, players); setOpen(false); } },
     { type: 'separator' },
-    { label: `🖼️ PDF — ${t('export.initialList')}`, action: () => { exportInitialListPDF(tournament, players); setOpen(false); } },
-    { label: `♟ PGN — ${t('rounds.title')}`, action: () => { exportPGN(tournament, rounds); setOpen(false); }, disabled: !rounds || rounds.length === 0 },
-    { label: `📱 ${t('export.qrDownload')}`, action: () => { downloadQR(`${window.location.origin}/public/tournament/${tournament.id}`, `${tournament.name.replace(/\s+/g, '_')}_qr.png`); setOpen(false); } },
+    { label: `🖼️ PDF — ${t('export.initialList')}`, action: () => { exportAs('exportInitialListPDF', tournament, players); setOpen(false); } },
+    { label: `♟ PGN — ${t('rounds.title')}`, action: () => { exportAs('exportPGN', tournament, rounds); setOpen(false); }, disabled: !rounds || rounds.length === 0 },
+    { label: `📱 ${t('export.qrDownload')}`, action: () => { exportAs('downloadQR', `${window.location.origin}/public/tournament/${tournament.id}`, `${tournament.name.replace(/\s+/g, '_')}_qr.png`); setOpen(false); } },
     { type: 'separator' },
     { label: `📄 ${t('export.trf')} — FIDE`, action: () => { onExportTrf(); setOpen(false); } },
     { label: `📰 ${t('export.bulletin')}`, action: () => { onBulletin(); setOpen(false); } },

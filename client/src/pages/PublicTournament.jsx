@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { api } from '../api/client.js';
@@ -40,16 +40,49 @@ export default function PublicTournament() {
 
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => { loadStandings(); }, [loadStandings]);
+
+  // El SSE vive atado solo al id: los callbacks de recarga se leen desde un
+  // ref para que cambiar de grupo no cierre y reabra la conexión.
+  const reloadRef = useRef(null);
+  const loadRef = useRef(null);
   useEffect(() => {
-    loadStandings();
+    loadRef.current = load;
+    reloadRef.current = () => { loadStandings(); load(); };
+  }, [load, loadStandings]);
+
+  useEffect(() => {
     const BASE = (import.meta.env.VITE_API_URL ?? '').includes('onrender.com') ? '' : (import.meta.env.VITE_API_URL ?? '');
-    const es = new EventSource(`${BASE}/public/tournaments/${id}/sse`);
-    es.addEventListener('result:updated', () => { loadStandings(); load(); });
-    es.addEventListener('round:generated', () => { load(); });
-    es.addEventListener('round:closed', () => { loadStandings(); load(); });
-    es.onerror = () => {};
-    return () => es.close();
-  }, [id, load, loadStandings]);
+    let es = null;
+    let timer = null;
+    let attempt = 0;
+    let closed = false;
+
+    const schedule = () => {
+      attempt += 1;
+      clearTimeout(timer);
+      timer = setTimeout(connect, Math.min(1000 * 2 ** attempt, 30000));
+    };
+    function connect() {
+      if (closed) return;
+      try {
+        es = new EventSource(`${BASE}/public/tournaments/${id}/sse`);
+      } catch { schedule(); return; }
+      const onMsg = () => { reloadRef.current?.(); };
+      es.addEventListener('result:updated', onMsg);
+      es.addEventListener('round:generated', () => { loadRef.current?.(); });
+      es.addEventListener('round:closed', onMsg);
+      es.onopen = () => { attempt = 0; };
+      es.onerror = () => { try { es.close(); } catch {} schedule(); };
+    }
+    connect();
+
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+      try { es?.close(); } catch {}
+    };
+  }, [id]);
 
   if (error) return (
     <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">

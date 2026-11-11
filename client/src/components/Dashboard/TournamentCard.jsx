@@ -113,7 +113,7 @@ export default function TournamentCard({
           </div>
           <div className="shrink-0 hidden sm:block">
             {tournament.logo_url || tournament.image_url ? (
-              <img src={tournament.logo_url || tournament.image_url} alt="" className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover border border-gray-200 dark:border-fide-700 shadow-sm" />
+              <img src={tournament.logo_url || tournament.image_url} alt="" loading="lazy" decoding="async" className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover border border-gray-200 dark:border-fide-700 shadow-sm" />
             ) : (
               <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-gradient-to-br from-fide-100 to-amber-100 dark:from-fide-800 dark:to-amber-900/30 border border-gray-200 dark:border-fide-700 flex items-center justify-center text-2xl">♔</div>
             )}
@@ -128,7 +128,7 @@ export default function TournamentCard({
       <div className="flex-1 min-w-0">
         <div className="flex items-start gap-3">
           {tournament.logo_url && (
-            <img src={tournament.logo_url} alt="" className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-cover shrink-0" />
+            <img src={tournament.logo_url} alt="" loading="lazy" decoding="async" className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-cover shrink-0" />
           )}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">

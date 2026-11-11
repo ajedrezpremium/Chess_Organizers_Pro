@@ -23,9 +23,10 @@ export default function PublicTournamentsList() {
     setLoading(true);
     try {
       const params = { limit: 50, ...f };
-      if (f.sort === 'player_count') { params.sort = 'player_count'; delete params.sort; }
       const data = await api.public.listTournaments(params);
       const list = data.tournaments;
+      // El backend siempre ordena por created_at DESC: el orden por nombre o
+      // por jugadores se aplica aquí, sobre la ventana de 50 que se pidió.
       if (f.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
       if (f.sort === 'player_count') list.sort((a, b) => (b.player_count || 0) - (a.player_count || 0));
       setTournaments(list);
@@ -134,7 +135,7 @@ export default function PublicTournamentsList() {
                 className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 hover:bg-gray-800/50 transition block"
                 style={tr.primary_color ? { borderLeftColor: tr.primary_color, borderLeftWidth: '3px' } : {}}>
                 <div className="flex items-center gap-3">
-                  {tr.logo_url && <img src={tr.logo_url} alt="" className="w-8 h-8 object-contain rounded shrink-0" />}
+                  {tr.logo_url && <img src={tr.logo_url} alt="" loading="lazy" decoding="async" className="w-8 h-8 object-contain rounded shrink-0" />}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-3">
                       <h2 className="font-semibold text-white text-lg truncate">{tr.name}</h2>

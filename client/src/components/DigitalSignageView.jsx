@@ -327,7 +327,7 @@ const DigitalSignageView = ({ tournamentId, tournament }) => {
                     <td className="ds-txt-board">#{boardNum}</td>
                     <td>
                       {p.white?.title && p.white.title !== 'None' && <span className="ds-txt-title">{p.white.title}</span>}
-                      {whiteFlag && <img src={`https://flagcdn.com/16x12/${whiteFlag}.png`} alt="" style={{ marginRight: '8px', verticalAlign: 'middle' }} />}
+                      {whiteFlag && <img src={`https://flagcdn.com/16x12/${whiteFlag}.png`} alt="" loading="lazy" decoding="async" width={16} height={12} style={{ marginRight: '8px', verticalAlign: 'middle' }} />}
                       <strong>{p.white?.lastName || p.white?.name || '—'}</strong>
                       {p.white?.fideRating > 0 && <span className="ds-txt-rating">({p.white.fideRating})</span>}
                     </td>
@@ -336,7 +336,7 @@ const DigitalSignageView = ({ tournamentId, tournament }) => {
                     </td>
                     <td>
                       {p.black?.title && p.black.title !== 'None' && <span className="ds-txt-title">{p.black.title}</span>}
-                      {blackFlag && <img src={`https://flagcdn.com/16x12/${blackFlag}.png`} alt="" style={{ marginRight: '8px', verticalAlign: 'middle' }} />}
+                      {blackFlag && <img src={`https://flagcdn.com/16x12/${blackFlag}.png`} alt="" loading="lazy" decoding="async" width={16} height={12} style={{ marginRight: '8px', verticalAlign: 'middle' }} />}
                       <strong>{p.black?.lastName || p.black?.name || '—'}</strong>
                       {p.black?.fideRating > 0 && <span className="ds-txt-rating">({p.black.fideRating})</span>}
                     </td>
@@ -379,7 +379,7 @@ const DigitalSignageView = ({ tournamentId, tournament }) => {
                     </td>
                     <td>
                       {s.player?.title && s.player.title !== 'None' && <span className="ds-txt-title">{s.player.title}</span>}
-                      {flag && <img src={`https://flagcdn.com/16x12/${flag}.png`} alt="" style={{ marginRight: '8px', verticalAlign: 'middle' }} />}
+                      {flag && <img src={`https://flagcdn.com/16x12/${flag}.png`} alt="" loading="lazy" decoding="async" width={16} height={12} style={{ marginRight: '8px', verticalAlign: 'middle' }} />}
                       <strong>{s.player?.lastName || s.player?.name || '—'}</strong>
                     </td>
                     <td>{s.player?.fideRating || s.player?.rating || '—'}</td>
