@@ -17,21 +17,21 @@ export default function UpcomingPanel({ items = [], live = false }) {
         <Tabs tabs={sources.map((s) => ({ key: s, label: s === 'all' ? t('dp.dpTabAll') : sourceName(s) }))} value={tab} onChange={setTab} />
       </div>
       <div className="p-4 grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-        {list.map((t) => {
-          const web = t.officialUrl || t.broadcastUrl || '';
+        {list.map((tr) => {
+          const web = tr.officialUrl || tr.broadcastUrl || '';
           return (
-            <div key={t.id} className="border border-gray-200 dark:border-fide-700 rounded-xl p-3 hover:shadow-md transition">
+            <div key={tr.id} className="border border-gray-200 dark:border-fide-700 rounded-xl p-3 hover:shadow-md transition">
               {web ? (
-                <a href={web} target="_blank" rel="noreferrer" title={t('dp.dpWebOfficial', { name: t.name })}
-                  className="font-bold text-xs dark:text-white truncate block hover:text-amber-600 dark:hover:text-amber-400 hover:underline">{t.name}</a>
+                <a href={web} target="_blank" rel="noreferrer" title={t('dp.dpWebOfficial', { name: tr.name })}
+                  className="font-bold text-xs dark:text-white truncate block hover:text-amber-600 dark:hover:text-amber-400 hover:underline">{tr.name}</a>
               ) : (
-                <h4 className="font-bold text-xs dark:text-white truncate">{t.name}</h4>
+                <h4 className="font-bold text-xs dark:text-white truncate">{tr.name}</h4>
               )}
-              <p className="text-[11px] text-gray-500 dark:text-fide-400 mt-1">📅 {t.date} · 📍 {t.city}</p>
-              <p className="text-[11px] text-gray-500 dark:text-fide-400">♟ {t.system} · ⏱ {t.rhythm || '—'} · 🏷️ {t.level || t('dp.dpOpenDefault')}</p>
+              <p className="text-[11px] text-gray-500 dark:text-fide-400 mt-1">📅 {tr.date} · 📍 {tr.city}</p>
+              <p className="text-[11px] text-gray-500 dark:text-fide-400">♟ {tr.system} · ⏱ {tr.rhythm || '—'} · 🏷️ {tr.level || t('dp.dpOpenDefault')}</p>
               <div className="mt-2 flex items-center gap-2">
                 <Badge tone={STATUS_STYLES.upcoming}>{t('dp.dpUpcomingBadge')}</Badge>
-                <span className="text-[10px] text-gray-400">{sourceName(t.source)}</span>
+                <span className="text-[10px] text-gray-400">{sourceName(tr.source)}</span>
                 <span className="ml-auto flex items-center gap-2">
                   {web && (
                     <a href={web} target="_blank" rel="noreferrer" title={t('dp.dpWebTitle')}
