@@ -32,7 +32,7 @@ export default function PublicPlayerProfile() {
   return (
     <>
     <Helmet>
-      <title>{fullName || 'Jugador'} — Chess Organizers Pro</title>
+      <title>{`${fullName || 'Jugador'} — Chess Organizers Pro`}</title>
       <meta name="description" content={`Perfil de ${fullName} — Rating FIDE: ${player.fide_rating || '—'} | Federación: ${player.federation || '—'} | ${tournaments?.length || 0} torneos jugados`} />
       <meta property="og:title" content={`${fullName} — Chess Organizers Pro`} />
       <meta property="og:description" content={`Jugador de ajedrez ${player.federation ? 'de ' + player.federation : ''} | Rating: ${player.fide_rating || '—'} | Título: ${player.title || '—'}`} />

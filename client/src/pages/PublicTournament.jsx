@@ -112,7 +112,7 @@ export default function PublicTournament() {
   return (
     <>
     <Helmet>
-      <title>{tournament.name} — Chess Organizers Pro</title>
+      <title>{`${tournament.name} — Chess Organizers Pro`}</title>
       <meta name="description" content={`${tournament.name} — ${tournament.city || ''} ${tournament.federation || ''} | Sistema: ${tournament.system} | ${tournament.n_rounds} rondas`} />
       <meta property="og:title" content={`${tournament.name} — Chess Organizers Pro`} />
       <meta property="og:description" content={`Torneo de ajedrez: ${tournament.city || ''} ${tournament.federation || ''} | ${tournament.system} | ${tournament.n_rounds} rondas`} />

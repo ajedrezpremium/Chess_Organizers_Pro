@@ -43,7 +43,7 @@ export default function EventPage({ mode = 'public' }) {
 
   return (
     <div className="max-w-6xl mx-auto">
-      <Helmet><title>{t.name} — Chess Organizers Pro</title></Helmet>
+      <Helmet><title>{`${t.name} — Chess Organizers Pro`}</title></Helmet>
 
       {/* ── HERO ── */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-fide-900 via-fide-800 to-fide-700 dark:from-black dark:via-fide-900 dark:to-fide-800 text-white p-6 md:p-10 mb-4">

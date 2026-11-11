@@ -37,7 +37,7 @@ export default function PublicOrganizerProfile() {
   return (
     <>
     <Helmet>
-      <title>{organizer.name || 'Organizador'} — Chess Organizers Pro</title>
+      <title>{`${organizer.name || 'Organizador'} — Chess Organizers Pro`}</title>
       <meta name="description" content={`Perfil de ${organizer.name || 'organizador'} — ${active} torneos activos, ${finished} finalizados, ${totalPlayers} jugadores.`} />
       <meta property="og:title" content={`${organizer.name || 'Organizador'} — Chess Organizers Pro`} />
       <meta property="og:description" content={`Organizador de torneos de ajedrez. ${tournaments.length} torneos organizados.`} />
