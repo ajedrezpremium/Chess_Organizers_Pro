@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { api } from '../api/client.js';
 import { useI18n } from '../i18n/context.jsx';
+import { smoothBehavior } from '../utils/motion.js';
 
 const LANG_TAG = { es: 'es-ES', fr: 'fr-FR', de: 'de-DE', pt: 'pt-PT', en: 'en-US' };
 const langTag = (locale) => LANG_TAG[locale] || 'es-ES';
@@ -147,7 +148,7 @@ export default function ChatBot() {
     toastTimer.current = setTimeout(() => setToast(''), 2600);
   }, []);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, thinking, open, expanded]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: smoothBehavior() }); }, [messages, thinking, open, expanded]);
 
   useEffect(() => {
     setMessages([{ role: 'bot', text: t('chat.greeting'), ts: Date.now() }]);
@@ -697,7 +698,7 @@ export default function ChatBot() {
           </div>
 
           {/* Messages */}
-          <div className={`flex-1 overflow-y-auto p-3 space-y-3 ${expanded ? 'text-sm' : 'text-xs'}`}>
+          <div role="log" aria-live="polite" aria-label="Chat" className={`flex-1 overflow-y-auto p-3 space-y-3 ${expanded ? 'text-sm' : 'text-xs'}`}>
             {messages.map((m, i) => (
               <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[88%] rounded-xl px-3 py-2 whitespace-pre-wrap group ${

@@ -166,7 +166,7 @@ export default function TournamentDetail() {
     setConfirmFinish(false);
   };
 
-  if (error) return <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded text-sm">{error}</div>;
+  if (error) return <div role="alert" className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded text-sm">{error}</div>;
   if (!tournament) return <CardSkeleton />;
 
   return (
@@ -194,7 +194,7 @@ export default function TournamentDetail() {
             className="border dark:border-fide-600 px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-50 dark:hover:bg-fide-700 dark:text-fide-200 transition flex items-center gap-1">
             <span>{t('export.fideSubmit')}</span>
           </button>
-          <button onClick={() => window.open(`/fide/report/${id}`, '_blank')} title="Reporte FIDE"
+          <button onClick={() => window.open(`/fide/report/${id}`, '_blank', 'noopener,noreferrer')} title="Reporte FIDE"
             className="border dark:border-fide-600 px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-50 dark:hover:bg-fide-700 dark:text-fide-200 transition flex items-center gap-1">
             <span>📋 Reporte FIDE</span>
           </button>
@@ -251,7 +251,7 @@ export default function TournamentDetail() {
         {tab === 'performance' && (
           <div>
             <div className="flex justify-end gap-2 mb-4">
-              <button onClick={() => window.open(`/stats/${id}/rating-report`, '_blank')}
+              <button onClick={() => window.open(`/stats/${id}/rating-report`, '_blank', 'noopener,noreferrer')}
                 className="bg-fide-700 hover:bg-fide-600 text-white px-3 py-1.5 rounded text-xs font-medium transition flex items-center gap-1">
                 {t('export.viewFideReport')}
               </button>
@@ -284,7 +284,7 @@ export default function TournamentDetail() {
           <div>
             <div className="flex justify-end gap-2 mb-4">
               <button onClick={loadOverview} className="bg-fide-700 hover:bg-fide-800 text-white px-3 py-1.5 rounded text-xs font-medium transition">{t('stats.load')}</button>
-              <button onClick={() => window.open(`/stats/${id}/rating-report?format=xml`, '_blank')}
+              <button onClick={() => window.open(`/stats/${id}/rating-report?format=xml`, '_blank', 'noopener,noreferrer')}
                 className="bg-fide-700 hover:bg-fide-600 text-white px-3 py-1.5 rounded text-xs font-medium transition flex items-center gap-1">
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
                 {t('export.fideReport')}

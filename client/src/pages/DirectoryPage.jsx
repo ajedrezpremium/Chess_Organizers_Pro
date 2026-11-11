@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Card, CardHeader, Tabs, TextInput, SelectInput, Badge, EmptyState } from '../design-system/ui.jsx';
@@ -52,6 +52,21 @@ export default function DirectoryPage() {
   const [country, setCountry] = useState('all');
   const [detail, setDetail] = useState(null);
   const { followed, toggle } = useFollowed();
+  const dialogRef = useRef(null);
+
+  // El modal se abría sin foco y sin Escape: el teclado se quedaba detrás, en
+  // la lista, y no había forma de salir. Al cerrar, el foco vuelve a la ficha.
+  useEffect(() => {
+    if (!detail) return undefined;
+    const prev = document.activeElement;
+    dialogRef.current?.focus();
+    const onKey = (e) => { if (e.key === 'Escape') setDetail(null); };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      prev?.focus?.();
+    };
+  }, [detail]);
 
   const countries = useMemo(() => ['all', ...new Set(ALL_ENTRIES.map((d) => d.country))], []);
   const counts = useMemo(() => ({
@@ -87,8 +102,8 @@ export default function DirectoryPage() {
         <div className="flex flex-wrap gap-2">
           <Tabs tabs={DIRECTORY_KINDS.map((k) => ({ key: k.key, label: `${k.label} (${counts[k.key]})` }))} value={kind} onChange={setKind} />
           <div className="flex gap-2 ml-auto">
-            <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar entidad…" className="w-48" />
-            <SelectInput value={country} onChange={(e) => setCountry(e.target.value)}>
+            <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar entidad…" aria-label="Buscar entidad" className="w-48" />
+            <SelectInput value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Filtrar por país">
               {countries.map((c) => <option key={c} value={c}>{c === 'all' ? 'Todos los países' : c}</option>)}
             </SelectInput>
           </div>
@@ -132,10 +147,10 @@ export default function DirectoryPage() {
 
       {detail && (
         <div className="fixed inset-0 z-[90] bg-black/50 p-4 overflow-auto" onClick={() => setDetail(null)}>
-          <div className="max-w-lg mx-auto bg-white dark:bg-fide-800 rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
+          <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={detail.name} tabIndex={-1} className="max-w-lg mx-auto bg-white dark:bg-fide-800 rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <h3 className="font-extrabold dark:text-white">{detail.name}</h3>
-              <button onClick={() => setDetail(null)} className="text-gray-400">✕</button>
+              <button onClick={() => setDetail(null)} aria-label="Cerrar ficha" className="text-gray-400">✕</button>
             </div>
             <p className="text-xs text-gray-500 dark:text-fide-400 mt-1">{kindLabel(detail.kind)} · 📍 {detail.city}, {detail.country}</p>
             <div className="text-xs mt-3 space-y-1 dark:text-fide-200">

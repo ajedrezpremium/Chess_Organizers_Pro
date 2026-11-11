@@ -66,7 +66,7 @@ export default {
     placeholderRating: 'z.B. 1800', placeholderFederation: 'z.B. GER',
     placeholderPhone: '+49 170 000 000', placeholderNotes: 'Was der Organisator wissen sollte...',
   },
-  common: { loading: 'Laden...', save: 'Speichern', cancel: 'Abbrechen', delete: 'Löschen', close: 'Schließen', all: 'Alle', select: 'Auswählen...', back: 'Zurück', confirm: 'Bestätigen', edit: 'Bearbeiten', done: 'Fertig', add: 'Hinzufügen', search: 'Suchen', noData: 'Keine Daten', preview: 'Vorschau', actions: 'Aktionen', register: 'Registrieren', link: 'Link', open: 'Öffnen', yes: 'Ja', no: 'Nein', or: 'oder', and: 'und', none: 'Keine', notFound: 'Nicht gefunden' },
+  common: { language: 'Sprache',  loading: 'Laden...', save: 'Speichern', cancel: 'Abbrechen', delete: 'Löschen', close: 'Schließen', all: 'Alle', select: 'Auswählen...', back: 'Zurück', confirm: 'Bestätigen', edit: 'Bearbeiten', done: 'Fertig', add: 'Hinzufügen', search: 'Suchen', noData: 'Keine Daten', preview: 'Vorschau', actions: 'Aktionen', register: 'Registrieren', link: 'Link', open: 'Öffnen', yes: 'Ja', no: 'Nein', or: 'oder', and: 'und', none: 'Keine', notFound: 'Nicht gefunden' },
   footer: { legal: 'Rechtliches', terms: 'AGB', privacy: 'Datenschutz', cookies: 'Cookie-Richtlinie', legalNotice: 'Impressum' },
   dashboard: {
     myTournaments: 'Meine Turniere', newTournament: 'Neues', noTournaments: 'Du hast noch keine Turniere',

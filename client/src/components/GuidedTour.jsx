@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n/context.jsx';
+import { smoothBehavior } from '../utils/motion.js';
 
 // Tour guiado sin dependencias: resaltado spotlight + tarjeta contextual.
 // steps: [{ selector|null, title, text, cta?{label,to} }]
@@ -22,7 +23,7 @@ export default function GuidedTour({ steps = [], onClose }) {
     if (!s?.selector) { setBox(null); return; }
     const el = document.querySelector(s.selector);
     if (!el) return;
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.scrollIntoView({ behavior: smoothBehavior(), block: 'center' });
     window.setTimeout(() => {
       const r = el.getBoundingClientRect();
       setBox({ x: r.left, y: r.top, w: r.width, h: r.height });

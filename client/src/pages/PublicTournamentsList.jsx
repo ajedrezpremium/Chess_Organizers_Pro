@@ -78,34 +78,34 @@ export default function PublicTournamentsList() {
 
         {/* Filters */}
         <div className="flex flex-wrap gap-2 mb-6">
-          <input placeholder="Buscar torneo..."
+          <input placeholder="Buscar torneo..." aria-label="Buscar torneo"
             value={filters.search} onChange={(e) => handleFilter('search', e.target.value)}
             className="w-40 border border-gray-700 bg-gray-900 rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-amber-500 placeholder-gray-600" />
-          <select value={filters.status} onChange={(e) => handleFilter('status', e.target.value)}
+          <select aria-label="Estado" value={filters.status} onChange={(e) => handleFilter('status', e.target.value)}
             className="border border-gray-700 bg-gray-900 rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-amber-500">
             <option value="">Todos</option>
             <option value="active">{t('nav.live')}</option>
             <option value="finished">{t('nav.finished')}</option>
           </select>
-          <select value={filters.system} onChange={(e) => handleFilter('system', e.target.value)}
+          <select aria-label="Sistema" value={filters.system} onChange={(e) => handleFilter('system', e.target.value)}
             className="border border-gray-700 bg-gray-900 rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-amber-500">
             <option value="">Todos los sistemas</option>
             {Object.entries(SYS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <select value={filters.federation} onChange={(e) => handleFilter('federation', e.target.value)}
+          <select aria-label="Federación" value={filters.federation} onChange={(e) => handleFilter('federation', e.target.value)}
             className="border border-gray-700 bg-gray-900 rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-amber-500">
             <option value="">Todas las federaciones</option>
             {federations.map((f) => <option key={f.code} value={f.code}>{f.name}</option>)}
           </select>
-          <select value={filters.sort} onChange={(e) => handleFilter('sort', e.target.value)}
+          <select aria-label="Ordenar por" value={filters.sort} onChange={(e) => handleFilter('sort', e.target.value)}
             className="border border-gray-700 bg-gray-900 rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-amber-500">
             <option value="created_at">Más recientes</option>
             <option value="name">Nombre</option>
             <option value="player_count">Más jugadores</option>
           </select>
-          <input type="date" value={filters.from} onChange={(e) => handleFilter('from', e.target.value)}
+          <input type="date" aria-label="Desde" value={filters.from} onChange={(e) => handleFilter('from', e.target.value)}
             className="border border-gray-700 bg-gray-900 rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-amber-500 [color-scheme:dark]" title="Desde" />
-          <input type="date" value={filters.to} onChange={(e) => handleFilter('to', e.target.value)}
+          <input type="date" aria-label="Hasta" value={filters.to} onChange={(e) => handleFilter('to', e.target.value)}
             className="border border-gray-700 bg-gray-900 rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-amber-500 [color-scheme:dark]" title="Hasta" />
           <Link to="/public/players"
             className="border border-amber-700 text-amber-400 rounded-lg px-3 py-2 text-xs font-medium hover:bg-amber-900/30 transition">

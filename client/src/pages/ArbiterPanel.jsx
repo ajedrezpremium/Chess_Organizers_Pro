@@ -189,7 +189,7 @@ export default function ArbiterPanel() {
     <div className="min-h-screen bg-gray-950 text-white p-4 flex items-center justify-center">
       <div className="text-center max-w-sm">
         <div className="text-4xl mb-4">⚖️</div>
-        <p className="text-red-400 mb-2">{error}</p>
+        <p role="alert" className="text-red-400 mb-2">{error}</p>
         <p className="text-xs text-gray-400 mb-1">{t('arbiter.notOperative')}</p>
         <p className="text-xs text-gray-500 mb-4">{t('arbiter.activateHint')}</p>
         <div className="flex items-center justify-center gap-3">
@@ -394,7 +394,7 @@ export default function ArbiterPanel() {
             <h3 className="text-[11px] font-bold tracking-widest opacity-60 mb-2">{t('arbiter.quickResult')} — {t('arbiter.autoAdvance')}</h3>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => setShowIncidentModal(true)} className="py-2.5 rounded-xl bg-amber-600 text-black font-bold text-xs hover:bg-amber-500 transition">[!] {t('arbiter.addIncident')}</button>
-              <button onClick={() => { if (round) window.open(`/public/tournament/${tournament.id}#round-${round.round_number}`, '_blank'); }} className={`py-2.5 rounded-xl font-bold text-xs transition ${highContrast ? 'bg-white border border-black text-black' : 'bg-white text-black hover:bg-zinc-100'}`}>👁 {t('arbiter.playerView')}</button>
+              <button onClick={() => { if (round) window.open(`/public/tournament/${tournament.id}#round-${round.round_number}`, '_blank', 'noopener,noreferrer'); }} className={`py-2.5 rounded-xl font-bold text-xs transition ${highContrast ? 'bg-white border border-black text-black' : 'bg-white text-black hover:bg-zinc-100'}`}>👁 {t('arbiter.playerView')}</button>
               <button onClick={() => { if (round) toast.success(t('arbiter.publishedPairings')); }} className="py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500 transition">▸ {t('arbiter.generatePairings')}</button>
               <button onClick={handleSync} className="py-2.5 rounded-xl bg-sky-600 text-white font-bold text-xs hover:bg-sky-500 transition">⬆ {t('arbiter.syncChessOrganizers')}</button>
             </div>
@@ -410,7 +410,7 @@ export default function ArbiterPanel() {
               <li className="flex justify-between"><span>{t('arbiter.forfeitWarnings')}</span><span className={incidentCount ? 'text-amber-500' : 'text-emerald-500'}>{incidentCount ? t('arbiter.reviewCount', { n: incidentCount }) : '✓ 0'}</span></li>
             </ul>
             <div className="flex gap-1 mt-3">
-              <button onClick={() => window.open(`/api/tournaments/${tournament.id}/trf`, '_blank')} className="flex-1 py-1.5 rounded-lg bg-zinc-800 text-white text-[11px] font-medium hover:bg-zinc-700">{t('arbiter.exportTRF')}</button>
+              <button onClick={() => window.open(`/api/tournaments/${tournament.id}/trf`, '_blank', 'noopener,noreferrer')} className="flex-1 py-1.5 rounded-lg bg-zinc-800 text-white text-[11px] font-medium hover:bg-zinc-700">{t('arbiter.exportTRF')}</button>
               <button onClick={() => toast.success(t('arbiter.pgnExported'))} className="flex-1 py-1.5 rounded-lg bg-zinc-800 text-white text-[11px] font-medium hover:bg-zinc-700">{t('arbiter.exportPGN')}</button>
               <button onClick={() => toast.success(t('arbiter.xlsxExported'))} className="flex-1 py-1.5 rounded-lg bg-zinc-800 text-white text-[11px] font-medium hover:bg-zinc-700">{t('arbiter.exportXLSX')}</button>
             </div>

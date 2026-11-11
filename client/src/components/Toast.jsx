@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { useI18n } from '../i18n/context.jsx';
 
 const ToastContext = createContext(null);
 
@@ -10,8 +11,9 @@ function ToastIcon({ type }) {
   return <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z" /></svg>;
 }
 
-function ToastItem({ t, onRemove }) {
+function ToastItem({ item, onRemove }) {
   const [progress, setProgress] = useState(100);
+  const { t } = useI18n();
 
   useEffect(() => {
     const start = Date.now();
@@ -26,14 +28,14 @@ function ToastItem({ t, onRemove }) {
   }, []);
 
   return (
-    <div className={`relative overflow-hidden px-4 py-3 rounded-xl shadow-xl text-sm font-medium text-white flex items-center gap-2.5 animate-toast-in ${
-      t.type === 'error' ? 'bg-gradient-to-r from-red-600 to-red-500' :
-      t.type === 'success' ? 'bg-gradient-to-r from-emerald-600 to-green-500' :
+    <div role={item.type === 'error' ? 'alert' : 'status'} className={`relative overflow-hidden px-4 py-3 rounded-xl shadow-xl text-sm font-medium text-white flex items-center gap-2.5 animate-toast-in ${
+      item.type === 'error' ? 'bg-gradient-to-r from-red-600 to-red-500' :
+      item.type === 'success' ? 'bg-gradient-to-r from-emerald-600 to-green-500' :
       'bg-gradient-to-r from-fide-600 to-fide-500'
     }`}>
-      <ToastIcon type={t.type} />
-      <span className="flex-1">{t.message}</span>
-      <button onClick={() => onRemove(t.id)} className="text-white/60 hover:text-white transition-colors p-0.5">
+      <ToastIcon type={item.type} />
+      <span className="flex-1">{item.message}</span>
+      <button onClick={() => onRemove(item.id)} aria-label={t('common.close')} className="text-white/60 hover:text-white transition-colors p-0.5">
         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
       </button>
       <div className="absolute bottom-0 left-0 h-0.5 bg-white/30 transition-all duration-100 ease-linear" style={{ width: `${progress}%` }} />
@@ -58,9 +60,9 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={{ add, remove, toast }}>
       {children}
       <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 max-w-sm w-full sm:w-auto pointer-events-none">
-        {toasts.map((t) => (
-          <div key={t.id} className="pointer-events-auto">
-            <ToastItem t={t} onRemove={remove} />
+        {toasts.map((item) => (
+          <div key={item.id} className="pointer-events-auto">
+            <ToastItem item={item} onRemove={remove} />
           </div>
         ))}
       </div>

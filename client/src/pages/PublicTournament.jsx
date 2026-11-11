@@ -89,7 +89,7 @@ export default function PublicTournament() {
       <div className="text-center">
         <div className="text-6xl mb-4">♟</div>
         <h1 className="text-2xl font-bold text-white mb-2">{t('tournament.notFound')}</h1>
-        <p className="text-gray-400 mb-6">{error}</p>
+        <p role="alert" className="text-gray-400 mb-6">{error}</p>
         <Link to="/" className="text-amber-500 hover:underline">{t('nav.backToHome')}</Link>
       </div>
     </div>

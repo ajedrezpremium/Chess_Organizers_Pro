@@ -83,7 +83,10 @@ export default function Dashboard() {
 
   const handleOpenTournament = (tournament) => {
     if (tournament.source && tournament.source !== 'internal') {
-      window.open(tournament.source_url || `/public/tournament/${tournament.id}`, '_blank');
+      // source_url lo escribe el organizador: si no es http(s) o relativa, se
+      // cae al enlace interno en vez de abrir lo que sea que diga la URL.
+      const url = /^(https?:\/\/|\/)/.test(tournament.source_url || '') ? tournament.source_url : `/public/tournament/${tournament.id}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
     } else {
       window.location.href = `/app/tournament/${tournament.id}`;
     }

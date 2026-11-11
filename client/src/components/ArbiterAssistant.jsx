@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { FIDE_LAWS_2023 } from '../data/fide-laws-2023.js';
 import { api } from '../api/client.js';
 import { useI18n } from '../i18n/context.jsx';
+import { smoothBehavior } from '../utils/motion.js';
 
 const QUICK_QUESTIONS = [
   '¿Qué pasa si hago un movimiento ilegal?',
@@ -55,7 +56,7 @@ export default function ArbiterAssistant() {
   const bottomRef = useRef(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    bottomRef.current?.scrollIntoView({ behavior: smoothBehavior() });
   }, [messages]);
 
   const send = (question) => {

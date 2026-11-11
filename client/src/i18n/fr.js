@@ -66,7 +66,7 @@ export default {
     placeholderRating: 'Ex: 1800', placeholderFederation: 'Ex: FRA',
     placeholderPhone: '+33 6 00 00 00 00', placeholderNotes: "Quelque chose que l'organisateur devrait savoir...",
   },
-  common: { loading: 'Chargement...', save: 'Sauvegarder', cancel: 'Annuler', delete: 'Supprimer', close: 'Fermer', all: 'Tous', select: 'Sélectionner...', back: 'Retour', confirm: 'Confirmer', edit: 'Modifier', done: 'Prêt', add: 'Ajouter', search: 'Rechercher', noData: 'Aucune donnée', preview: 'Aperçu', actions: 'Actions', register: "S'inscrire", link: 'Lien', open: 'Ouvrir', yes: 'Oui', no: 'Non', or: 'ou', and: 'et', none: 'Aucun', notFound: 'Introuvable' },
+  common: { language: 'Langue',  loading: 'Chargement...', save: 'Sauvegarder', cancel: 'Annuler', delete: 'Supprimer', close: 'Fermer', all: 'Tous', select: 'Sélectionner...', back: 'Retour', confirm: 'Confirmer', edit: 'Modifier', done: 'Prêt', add: 'Ajouter', search: 'Rechercher', noData: 'Aucune donnée', preview: 'Aperçu', actions: 'Actions', register: "S'inscrire", link: 'Lien', open: 'Ouvrir', yes: 'Oui', no: 'Non', or: 'ou', and: 'et', none: 'Aucun', notFound: 'Introuvable' },
   footer: { legal: 'Legal', terms: 'Conditions générales', privacy: 'Politique de confidentialité', cookies: 'Politique de cookies', legalNotice: 'Mentions légales' },
   dashboard: {
     myTournaments: 'Mes Tournois', newTournament: 'Nouveau', noTournaments: "Vous n'avez pas encore de tournois",

@@ -66,7 +66,7 @@ export default {
     placeholderRating: 'E.g. 1800', placeholderFederation: 'E.g. ESP',
     placeholderPhone: '+1 555 000 000', placeholderNotes: 'Anything the organizer should know...',
   },
-  common: { loading: 'Loading...', save: 'Save', cancel: 'Cancel', delete: 'Delete', close: 'Close', all: 'All', select: 'Select...', back: 'Back', confirm: 'Confirm', edit: 'Edit', done: 'Done', add: 'Add', search: 'Search', noData: 'No data', preview: 'Preview', actions: 'Actions', register: 'Register', link: 'Link', open: 'Open', yes: 'Yes', no: 'No', or: 'or', and: 'and', none: 'None', notFound: 'Not found' },
+  common: { language: 'Language',  loading: 'Loading...', save: 'Save', cancel: 'Cancel', delete: 'Delete', close: 'Close', all: 'All', select: 'Select...', back: 'Back', confirm: 'Confirm', edit: 'Edit', done: 'Done', add: 'Add', search: 'Search', noData: 'No data', preview: 'Preview', actions: 'Actions', register: 'Register', link: 'Link', open: 'Open', yes: 'Yes', no: 'No', or: 'or', and: 'and', none: 'None', notFound: 'Not found' },
   footer: { legal: 'Legal', terms: 'Terms & Conditions', privacy: 'Privacy Policy', cookies: 'Cookie Policy', legalNotice: 'Legal Notice' },
   dashboard: {
     myTournaments: 'My Tournaments', newTournament: 'New', noTournaments: "You don't have any tournaments yet",

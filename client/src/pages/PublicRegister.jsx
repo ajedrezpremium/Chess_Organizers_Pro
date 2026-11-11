@@ -81,7 +81,7 @@ export default function PublicRegister() {
       <div className="text-center">
         <div className="text-6xl mb-4">♛</div>
         <h1 className="text-2xl font-bold text-white mb-2">{t('register.notAvailable')}</h1>
-        <p className="text-gray-400 mb-6">{error}</p>
+        <p role="alert" className="text-gray-400 mb-6">{error}</p>
         <Link to="/public" className="text-amber-500 hover:underline">{t('register.viewTournaments')}</Link>
       </div>
     </div>
@@ -247,7 +247,7 @@ export default function PublicRegister() {
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-2 focus:ring-amber-500 outline-none placeholder-gray-500" placeholder={t('register.placeholderNotes')} />
           </div>
 
-          {error && <div className="bg-red-900/50 border border-red-800 text-red-300 px-4 py-2 rounded text-sm">{error}</div>}
+          {error && <div role="alert" className="bg-red-900/50 border border-red-800 text-red-300 px-4 py-2 rounded text-sm">{error}</div>}
 
           <button type="submit" disabled={saving}
             className="w-full bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-black font-semibold py-2.5 rounded-lg transition text-sm">

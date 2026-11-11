@@ -30,7 +30,7 @@ export default function Login() {
           </button>
         </div>
         <h1 className="text-2xl font-bold text-center mb-6 dark:text-white">{t('auth.loginTitle')}</h1>
-        {error && <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-2 rounded mb-4 text-sm">{error}</div>}
+        {error && <div role="alert" className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-2 rounded mb-4 text-sm">{error}</div>}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-fide-200 mb-1">{t('auth.email')}</label>

@@ -66,7 +66,7 @@ export default {
     placeholderRating: 'Ex: 1800', placeholderFederation: 'Ex: BRA',
     placeholderPhone: '+55 11 99999-9999', placeholderNotes: 'Algo que o organizador precise saber...',
   },
-  common: { loading: 'Carregando...', save: 'Salvar', cancel: 'Cancelar', delete: 'Excluir', close: 'Fechar', all: 'Todos', select: 'Selecionar...', back: 'Voltar', confirm: 'Confirmar', edit: 'Editar', done: 'Pronto', add: 'Adicionar', search: 'Buscar', noData: 'Sem dados', preview: 'Visualizar', actions: 'Ações', register: 'Registrar', link: 'Link', open: 'Abrir', yes: 'Sim', no: 'Não', or: 'ou', and: 'e', none: 'Nenhum', notFound: 'Não encontrado' },
+  common: { language: 'Idioma',  loading: 'Carregando...', save: 'Salvar', cancel: 'Cancelar', delete: 'Excluir', close: 'Fechar', all: 'Todos', select: 'Selecionar...', back: 'Voltar', confirm: 'Confirmar', edit: 'Editar', done: 'Pronto', add: 'Adicionar', search: 'Buscar', noData: 'Sem dados', preview: 'Visualizar', actions: 'Ações', register: 'Registrar', link: 'Link', open: 'Abrir', yes: 'Sim', no: 'Não', or: 'ou', and: 'e', none: 'Nenhum', notFound: 'Não encontrado' },
   footer: { legal: 'Legal', terms: 'Termos e Condições', privacy: 'Política de Privacidade', cookies: 'Política de Cookies', legalNotice: 'Aviso Legal' },
   dashboard: {
     myTournaments: 'Meus Torneios', newTournament: 'Novo', noTournaments: 'Você não tem torneios ainda',
