@@ -2,8 +2,8 @@
 
 **Fecha:** 2026-11-10 · **Método:** auditoría estática sobre `client/**` **más verificación contra la producción real** (curl + navegador headless + AST propio con `acorn-jsx`).
 **Alcance:** `client/src/**`, `client/index.html`, `client/public/**`, `client/vite.config.js`, `vercel.json`, y lo que el navegador recibe de los despliegues.
-**IDs:** `CF-xx` para todos los hallazgos de esta auditoría, sin solaparse con `F-xx` de [`_detalle_backend_rutas.md`](_detalle_backend_rutas.md) ni con los numerados de [`_detalle_infra.md`](_detalle_infra.md). `CF-01`…`CF-30` salen del código (secciones 2-5); `CF-31`…`CF-40` salen de ejecutar contra producción (sección 6). Los cuatro `CF-34`…`CF-37` se desarrollan también en la sección 3 porque son código confirmado por la ejecución.
-**Total:** 40 hallazgos — 30 de código (5 CRÍTICO · 11 ALTO · 10 MEDIO · 5 BAJO; los cinco críticos son `CF-01`, `CF-02`, `CF-03`, `CF-07` y la topología de la sección 1) + 10 verificados en producción (3 CRÍTICO · 4 ALTO · 2 MEDIO · 1 BAJO).
+**IDs:** `CF-xx` para todos los hallazgos de esta auditoría, sin solaparse con `F-xx` de [`_detalle_backend_rutas.md`](_detalle_backend_rutas.md) ni con los numerados de [`_detalle_infra.md`](_detalle_infra.md). `CF-01`…`CF-11` y `CF-16`…`CF-30` salen del código (secciones 2-5); `CF-31`…`CF-43` salen de ejecutar contra producción o de verificar contra el artefacto desplegado (sección 6). Los `CF-34`…`CF-37`, `CF-41`, `CF-42` y `CF-43` se desarrollan también en la sección 3 porque son código confirmado por la ejecución. **No hay `CF-12`…`CF-15`**: eran duplicados de `CF-31`…`CF-41` y se retiraron al renumerar.
+**Total:** 39 hallazgos únicos — 26 de código + 13 verificados en producción, de los cuales 7 (`CF-34`…`CF-37`, `CF-41`, `CF-42`, `CF-43`) están también desarrollados en el cuerpo. Por severidad: **8 CRÍTICO · 11 ALTO · 13 MEDIO · 7 BAJO**. Contado sobre los encabezados `###` y las viñetas de la sección 6, deduplicando por ID — no desde las cabeceras.
 
 ---
 
@@ -31,11 +31,16 @@ Este hallazgo condiciona toda la auditoría previa y toda decisión de mejora. V
 | Backend que consume | **Firebase/Firestore** | `/api` serverless de este repo |
 | Headers de seguridad | CSP (solo `Report-Only`), XFO, nosniff, Referrer/Permissions-Policy | ninguno de esos; HSTS sí |
 | `/robots.txt`, `/sitemap.xml` | existen (sitemap con 7 URLs) | devuelven **200 con HTML del SPA** (soft-404) |
-|(`/health`) | HTML del SPA → no hay API en ese proyecto | `{"status":"ok","msg":"no-db"}` |
+|(`/health`) | HTML del SPA → no hay API en ese proyecto | `{"status":"ok","msg":"no-db"}` — literal hardcodeado, la base **sí** está conectada (ver CF-34/CF-36) |
 
 Y un tercer dominio que **no existe**: `chessorganizers.pro` y `www.chessorganizers.pro` son `NXDOMAIN` en 8.8.8.8, 8.8.4.4 y 1.1.1.1 a la vez, así que la hipótesis de "dos clusters DNS de Aruba sirviendo registros distintos" (ver memoria `reference-aruba-dns-two-clusters`) queda descartada para este nombre.
 
-**Consecuencia operativa:** todo lo que se despliegue desde este repo a `chess-organizers-pro.vercel.app` **no lo ve ningún usuario del dominio canónico**. El plan de mejora tiene un Paso 0 que es decidir cuál de los dos es "el sitio" antes de invertir en nada más.
+**Consecuencia operativa — RESUELTA el 2026-11-10:** el sitio canónico es **`https://chess-organizers-pro.vercel.app/`**, servido desde este repo. `www.chessorganizers.com` (proyecto Firebase) queda fuera del objetivo de trabajo.
+
+Dos efectos inmediatos sobre el plan:
+
+- **Abarata P5.** Los `og:url` y el `canonical` hardcodeados a `chess-organizers-pro.vercel.app` (`Landing.jsx:62-64`, `PublicTournament.jsx:86`, `PublicOrganizerProfile.jsx:45`, `PublicPlayerProfile.jsx:40`) **ya apuntan al dominio correcto**: CF-17 deja de ser urgente y lo que queda en CF-35 es trabajo de pre-render y canonical por ruta, no de reescritura de URLs.
+- **Abre una pregunta nueva.** El tráfico y el SEO reales de la marca viven hoy en www. Con el objetivo puesto en *.vercel.app hay que decidir qué se hace con ese proyecto (redirigir 301 a vercel.app, jubilarlo, o mantenerlo como marketing site aparte), porque mientras ambos existan con contenido distinto los buscadores verán dos "Chess Organizers" que no concuerdan.
 
 ---
 
@@ -49,7 +54,7 @@ Y un tercer dominio que **no existe**: `chessorganizers.pro` y `www.chessorganiz
   Confirmado también en el build: `client/dist/assets/PublicTournament-Gk213f3I.js` emite `e.jsxs(Helmet, …)` sin definir el identificador.
 - **Impacto:** `/public/tournament/:id` — la URL que un organizador comparte por WhatsApp/X y la única que Google debería indexar de un torneo — lanza `ReferenceError: Helmet is not defined` y cae en el `ErrorBoundary` en cuanto carga el torneo.
 - **Arreglo:** `import { Helmet } from 'react-helmet-async';`. Una línea.
-- **Por qué no se ve hoy:** la BD desplegada está vacía (CF-34), así que el `if (!tournament) return …` corta antes de llegar al `<Helmet>`. Es un crasher latente que se activa con el primer torneo real.
+- **Por qué no se ve hoy:** no hay ni un torneo indexable en el despliegue canónico — `GET /public/tournaments` → `{"tournaments":[],"total":"0"}` medido seis veces seguidas (2026-11-10), y `/public/organizers` → `[]`. El listado público se renderiza vacío y el `<Helmet>` de la página de detalle **nunca se monta**. Es un crasher latente que se activa con el primer torneo real que alguien abra.
 
 ### CF-02 · CRÍTICO · `client/src/pages/PublicTournamentsList.jsx:132` — `t` de i18n ensombrecida → `TypeError: t is not a function`
 - **Evidencia:**
@@ -75,8 +80,12 @@ Y un tercer dominio que **no existe**: `chessorganizers.pro` y `www.chessorganiz
   | `pages/DashboardPro.jsx` | 90 | 102, 103, 104 |
   | `components/Discover/LiveBar.jsx` | 20 | 27, 36, 40, 41, 44, 45 |
   | `components/Discover/UpcomingPanel.jsx` | 20 | 25, 31, 33, 37, 38 |
-- **Impacto:** dos páginas públicas (`/public/players/:id` — que además lleva `Helmet` y OG — y el panel de árbitros) más el dashboard pro. Son crashers **latentes**: solo se activan con datos reales.
-- **Arreglo:** renombrar los parámetros y **añadir ESLint con `no-shadow` sobre `t` y `no-undef`** al pipeline (ver CF-30: hoy no hay linter en el repo, `.github/workflows/` está excluido por `.gitignore:15`; infra #37).
+- **Impacto — y aquí va una corrección importante (2026-11-11), porque escribí "todos latentes" y no es verdad.** Hay dos tiers:
+  - **Latentes (necesitan filas en la BD):** `PublicTournamentsList` (132), `PublicPlayerProfile` (87), `ArbiterTournamentsList` (41), `PlayerDashboard` (85), `DashboardPro` (90) — todos iteran catálogos que hoy están vacíos (CF-34), así que el `.map` no entra en el cuerpo y el bug no se manifiesta.
+  - **ACTIVOS HOY, sin datos y sin tocar nada:** `components/Discover/LiveBar.jsx:20` y `components/Discover/UpcomingPanel.jsx:20`. Su `items` **nunca es vacío**: `client/src/hooks/useDiscover.js:7` inicializa el estado con `LIVE_SEED`/`UPCOMING_SEED` (`client/src/data/chessSources.js:49`, que arranca con el mismo objeto `feat-olympiad-2026-open`), y además `api/_src/services/discover.js:89-90` mezcla siempre los `FEATURED_EVENTS` del backend, así que la rama API tampoco devuelve nunca una lista vacía. El `.map` entra en el cuerpo en el **primer render** y `t('dp.dpLiveNowBadge')` (LiveBar:36) invoca un objeto.
+  - **Ruta afectada:** `/app/dashboard-pro` (`App.jsx:134`, con `DashboardPro` lazy en la 68; LiveBar/UpcomingPanel montados en `DashboardPro.jsx:118-119`). No hace falta estar registrado ni que exista un solo torneo: basta con abrir la URL autenticado. La página cae al `ErrorBoundary`.
+  - **Verificado en el bundle desplegado, no solo en el fuente:** el chunk inicial que sirve producción hoy (`client/dist/assets/index-DYC_crqD.js`, el mismo hash que figura en §1) contiene a la vez la literal `Samarkand` del seed y la clave `dpLiveNowBadge`. O sea, el seed viaja en el chunk ya cargado, y al hacer lazy de `DashboardPro` el crash es inmediato.
+- **Arreglo:** renombrar los parámetros y **añadir ESLint con `no-shadow` sobre `t` y `no-undef`** al pipeline (ver CF-30: hoy no hay linter en el repo, `.github/workflows/` está excluido por `.gitignore:15`; infra #37). Prioridad: LiveBar y UpcomingPanel van **antes** que los latentes, porque esos dos se pueden reproducir hoy en producción con una cuenta recién creada.
 
 ### CF-03 · CRÍTICO · `client/index.html` + `vercel.json:65` — cero contenido indexable y cero robots/sitemap en este repo
 - **Evidencia:** el HTML servido por `chess-organizers-pro.vercel.app` son 806 B: `<title>Chess Organizers Pro</title>` + `<div id="root"></div>` vacío. Sin `description`, OG, `canonical`, JSON-LD ni `<noscript>`. `find` de `robots.txt` / `sitemap.xml` en el repo = 0, y el rewrite catch-all
@@ -107,9 +116,11 @@ Un `TypeError` (hacer `res.json()` sobre HTML, variable indefinida) llega aquí 
 - **Nota de producción:** esto es exactamente lo que produce el fallo silencioso cuando un rewrite de API devuelve HTML (CF-31, CF-06).
 
 ### CF-06 · ALTO · `vercel.json` — faltan los rewrites `/groups/(.*)` y `/team_members/(.*)`
-- `api/_src/index.js:100,115` monta `groupRoutes` y `teamRoutes`; el cliente los llama en `api/client.js:131,140-141`. Al no estar reescritos, caen en `/(.*)→/index.html`, el `fetch` responde **200**, y `request()` devuelve el HTML como string (`client.js:27-28`).
+- `api/_src/index.js:100,115` monta `groupRoutes` y `teamRoutes` (ambas sobre `/`); el cliente los llama en `api/client.js:131,140-141`. Al no estar reescritos, caen en `/(.*)→/index.html`, el `fetch` responde **200**, y `request()` devuelve el HTML como string (`client.js:27-28`).
+- **Medido el 2026-11-11 contra el host canónico:** `/groups/1`, `/team_members/1`, `/robots.txt` y `/sitemap.xml` → `200 text/html; charset=utf-8` con `x-vercel-cache: HIT` y `Accept-Ranges: bytes` (fichero estático; la función nunca corrió), mientras `/health` y `/discover` → `application/json`. El agujero es la lista de rewrites, no el enrutador.
+- **Y el intento estaba hecho:** `API_PREFIXES` (`api/_src/index.js:106`) **sí incluye** `'/groups/'` y `'/team_members/'`, así que el guard de SPA de las líneas 108-113 ya las protege *dentro* de Express. Es decir, el backend está preparado y quien no las conoce es `vercel.json` — la petición muere antes de llegar. Lo mismo le pasa a `/health/warm` (ver CF-41).
 - **Impacto:** editar secciones de torneo y quitar miembros del equipo fallan **solo en producción, sin mensaje de error**.
-- **Arreglo:** añadir ambos rewrites. Ver infra #33 (configs de despliegue contradictorias: existe un `client/vercel.json` propio con solo el catch-all).
+- **Arreglo:** añadir ambos rewrites (y `/health/warm`). Ver infra #33 (configs de despliegue contradictorias: existe un `client/vercel.json` propio con solo el catch-all) y **CF-42 antes de dar por bueno el fix**: el mismo síntoma tiene una segunda causa dentro de Express que no se arregla en `vercel.json`.
 
 ### CF-08 · ALTO · `client/public/sw.js:4,18,108` + `client/src/context/AuthContext.jsx:32-35` — datos de un usuario leakageados al siguiente en el mismo portátil
 - `AUTH_API_PREFIXES` incluye `/tournaments/`, `/players/`, `/arbiters/`, `/membership/`, `/notifications/`, `/api-keys/`, `/webhooks/`, y `shouldCache()` devuelve `true` también para peticiones autenticadas; se guardan en `API_CACHE` vía `networkFirst`.
@@ -131,26 +142,71 @@ Un `TypeError` (hacer `res.json()` sobre HTML, variable indefinida) llega aquí 
 - `utils/exportUtils.js:1-4` importa estáticamente `jspdf`, `jspdf-autotable`, `exceljs`, `file-saver`; en `dist/assets/TournamentDetail-T0Y6rw2R.js` aparecen `jsPDF`×12, `autoTable`×4, `exceljs`×2, `XLSX`×4 y `html2canvas`. Todo se descarga al **abrir** el torneo, no al pulsar "Exportar". (`recharts` sí quedó separado: `BarChart-*.js`, 381 KB/114 KB gzip.)
 - **Arreglo:** `const { exportStandingsPDF } = await import('../utils/exportUtils.js')` dentro del `onClick`.
 
-### CF-35 · ALTO · canonical canibalizado en el dominio canónico
-- En `www.chessorganizers.com`, **todas las rutas** llevan `<link rel="canonical" href="https://www.chessorganizers.com/">` en el HTML inicial → `/pricing`, `/directory`, `/search` jamás posicionan. El `sitemap.xml` real tiene 7 URLs (`/`, `/kings-chess-events`, `/help`, `/contact`, `/privacy`, `/terms`, `/cookies`) y **no incluye** las páginas comerciales.
-- Además `react-helmet-async` **no limpia** el `title` al desmontar: navegando desde Landing, `/public` hereda el título y la descripción de la landing.
+### CF-35 · ALTO · canonical canibalizado — en www, que tras P0-a queda fuera del objetivo; lo que sí aplica a este repo es la segunda línea
+- En `www.chessorganizers.com`, **todas las rutas** llevan `<link rel="canonical" href="https://www.chessorganizers.com/">` en el HTML inicial → `/pricing`, `/directory`, `/search` jamás posicionan. El `sitemap.xml` real tiene 7 URLs (`/`, `/kings-chess-events`, `/help`, `/contact`, `/privacy`, `/terms`, `/cookies`) y **no incluye** las páginas comerciales. **No es trabajo de este repo** (P0-a): en `*.vercel.app` el fallo equivalente es que **solo `Landing.jsx:64` emite canonical** — ver CF-17.
+- Lo que **sí** es de este repo: `react-helmet-async` **no limpia** el `title` al desmontar, así que navegando desde Landing, `/public` hereda el título y la descripción de la landing.
 
 ### CF-37 · ALTO · CORS y headers imposibilitan consumos cruzados entre los dos despliegues
 - `Access-Control-Allow-Origin: *` en el **documento HTML** de www.
-- El API de `chess-organizers-pro.vercel.app` devuelve **eco de su propio origin** (`https://chess-organizers-pro.vercel.app`) aunque el navegador envíe `Origin: https://www.chessorganizers.com` → el navegador bloquearía cualquier llamada real desde el dominio canónico.
-- Ver backend F-21 y la config `cors.origin` (`api/_src/config.js:90`, default `'*'`).
+- El API de `chess-organizers-pro.vercel.app` devuelve **eco de su propio origin** (`https://chess-organizers-pro.vercel.app`) aunque el navegador envíe `Origin: https://www.chessorganizers.com` → **tras P0-a esto deja de romper el sitio canónico** (SPA y API comparten origin, así que no hay CORS que negociar). Solo revive si se decide incrustar el API de este repo en páginas de www, o si P4 deja de servir ambos desde el mismo host.
+- Ver backend F-21 y la config `cors.origin` (`api/_src/config.js:90`, default `'*'`). **El riesgo real sigue siendo el default `'*'`**: con credenciales, un origin reflejado es peor que uno fijo.
 
-### CF-36 · ALTO · `/health` miente
+### CF-36 · ALTO · `/health` miente — y su mentira tiene nombre concreto
 - `api/_src/index.js:41-42`:
   ```js
   app.get('/health', (req,res) => { res.end(JSON.stringify({ status:'ok', msg:'no-db' })); });
   app.get('/health/readiness', (req,res) => { res.end(JSON.stringify({ status:'ready', msg:'no-db' })); });
   ```
-  Son literales **hardcodeados**: no abren conexión, no consultan Supabase. Un `status: 'ok'` con la base caída es exactamente lo que confirma infra #30 ("healthchecks que no comprueban nada") y lo que impide que el monitor salte.
+  Son literales **hardcodeados**: no abren conexión, no consultan Supabase. Confirma infra #30 ("healthchecks que no comprueban nada").
+- **El caso es más grave que un healthcheck perezoso:** el despliegue **sí tiene base de datos funcionando** (ver CF-34: `users`, `tournaments` y el router de newsletter responden con datos reales). Es decir, `no-db` es **un literal erróneo que describe al revés el estado del sistema**. Quien lea ese `msg` en un monitor concluirá que hay que conectar la base cuando lo que falta son datos; y si la base se cayera de verdad, seguiría respondiendo `status:'ok'`.
+- **Arreglo:** una consulta real (`SELECT 1` + `COUNT(*) FROM tournaments`) con `status` derivado del resultado, y `msg` eliminado o sustituido por la referencia de proyecto. **Nota:** ese arreglo ya está escrito en `/health/warm` (`api/_src/index.js:43-52`) — solo hay que reescribir esa ruta y usarla (ver CF-41). El trabajo real es borrar los dos literales de las líneas 41-42, no implementar la comprobación.
 
-### CF-34 · ALTO · el directorio público está vacío en el despliegue de este repo
-- `GET /public/organizers` → `[]`, `GET /public/stats` → `{"byFederation":[],"bySystem":[]}`, `GET /public/tournaments` → `{"tournaments":[],"total":"0"}`. La consulta (`api/_src/routes/public.js:306-317`) deriva organizadores de `users` × `tournaments.created_by`, así que **sin torneos creados no hay directorio**: el contenido que se ve en www vive en Firebase, no en Supabase.
-- **Implicación para el plan:** antes de invertir en SEO del directorio hace falta una decisión de **migración de datos / fuente de verdad** (Paso 0).
+### CF-41 · BAJO · el cron de calentamiento no calienta nada — y la corrección invalida mi propia afirmación de CF-40
+- **Evidencia:** `vercel.json:5` declara `{ "path": "/health/warm", "schedule": "0 0 * * *" }`, pero la lista de rewrites solo tiene `/health` (`vercel.json:21`) y `/health/readiness` (`vercel.json:22`). **No hay rewrite para `/health/warm`**, así que cae en el catch-all `/(.*)→/index.html` (`vercel.json:65`). Medido:
+  ```
+  /health            200 application/json
+  /health/readiness  200 application/json
+  /health/warm       200 text/html; charset=utf-8   ← el cron pide la SPA
+  ```
+- **Y lo peor:** la ruta **sí existe en el código y sí hace lo correcto** — `api/_src/index.js:43-52` importa el módulo de BD, ejecuta `SELECT 1` y responde `{status:'warm', db:'connected'|'error'}`. Es exactamente el healthcheck real que CF-36 pide, **ya escrito y ya ignorado por la config**. El cron diario descarga 806 bytes de HTML y nunca invoca la función.
+- **Corrección 1 a esta auditoría (el mecanismo):** escribí en CF-40 "cold start de 5,85 s: `vercel.json:5` calienta una vez al día, cifra ridícula". El mecanismo es aún más tonto que eso: **no calienta nunca**.
+- **Corrección 2 (la atribución, medida el 2026-11-11):** los 5,85 s **no son del host canónico** — son de `www.chessorganizers.com/api/v1/health` (`Cannot GET /v1/health`, es decir, el arranque de *otro* proyecto). Repetido contra `chess-organizers-pro.vercel.app` con 45 s de inactividad previa entre muestras: `/health` 0,36 s en frío y 0,29 s en caliente; `/health/readiness` 0,37 / 0,30. **Aquí no se reproduce cold start con ese reposo**, así que no puedo afirmarlo ni negarlo en frío largo; lo que sí queda medido es que `/health/warm` sigue devolviendo `text/html` (200, 0,21 s), es decir, el cron compra HTML también hoy. La palanca de CF-41 sigue intacta; el argumento de "ahorrar 5,85 s" no.
+- **Arreglo:** añadir `{ "source": "/health/warm", "destination": "/api/index.js" }` y subir la frecuencia del cron. Con esto, `db:'error'` deja de ser código muerto y pasa a ser una señal real.
+
+### CF-42 · MEDIO · hay **dos** formas distintas de devolver "200 con HTML" y solo una se arregla en `vercel.json`
+- **El discriminador (medido el 2026-11-11, reproducible):** `x-vercel-cache` y el tamaño de `charset` separan el origen sin leer logs.
+
+  | Ruta | `content_type` | `x-vercel-cache` | `cache-control` | Qué pasó |
+  |---|---|---|---|---|
+  | `/groups/1`, `/team_members/1`, `/robots.txt`, `/health/warm` | `text/html; charset=utf-8` | **HIT** | `max-age=0, must-revalidate` | el **catch-all de Vercel** sirvió el fichero estático; la función nunca corrió (CF-06, CF-41) |
+  | `/newsletter`, `/ai`, `/stats` | `text/html; charset=UTF-8` | **MISS** | `max-age=0` | la **función corrió** y su guard de SPA (`api/_src/index.js:108-113`) devolvió `index.html` |
+- **Por qué importa:** la segunda fila no se arregla con rewrites. `/newsletter` **sí tiene rewrite** (`vercel.json`) y aun así devuelve HTML, porque el guard mira `req.path.startsWith(p)` sobre `API_PREFIXES` y ninguna de sus entradas (`/newsletter/`, `/ai/`, `/stats/`) coincide con la ruta **sin barra final**. Consecuencias reales: (i) el API no puede quedarse nunca con `GET /newsletter`; (ii) cada navegación de la SPA a `/newsletter` gasta una invocación de Lambda en vez de servir estático; (iii) un `GET /ai` o `GET /stats` mal escrito responde 200+HTML en lugar de 404 JSON, y con CF-05 al cliente le da por éxito.
+- **Matiz honesto:** para `/newsletter` el HTML es *lo que quiere el navegador* (existe la ruta de SPA `/newsletter`, y el commit `cd4bd55` enlaza precisamente ahí). El defecto no es la respuesta, es la **colisión de espacio de URLs** y que no sea distinguible sin mirar `x-vercel-cache`.
+- **Arreglo:** decidir por convención — o el API vive solo bajo `/api/v1/...` (que ya existe y está reescrito) y la SPA se queda con las rutas limpias, o el guard añade las formas sin barra a `API_PREFIXES`. Lo que no vale es dejarlo como está: hoy el mismo síntoma tiene dos causas y una no está en el fichero de configuración.
+
+
+### CF-43 · CRÍTICO · `/app/dashboard-pro` cae hoy al `ErrorBoundary` — el crasher de `LiveBar`/`UpcomingPanel` **no** es latente
+- **Cadena completa, tres eslabones verificados:**
+  1. `client/src/hooks/useDiscover.js:7` — el estado inicial **ya es poblado**: `useState({ live: LIVE_SEED, upcoming: UPCOMING_SEED, finished: FINISHED_SEED })`. `LIVE_SEED` (`client/src/data/chessSources.js:49`) empieza con el objeto `feat-olympiad-2026-open`. No hay ningún momento con `items = []`.
+  2. `client/src/pages/DashboardPro.jsx:32,118-119` — pasa ese estado directo a `<LiveBar items={live}>` y `<UpcomingPanel items={upcoming}>`.
+  3. `components/Discover/LiveBar.jsx:20` — `items.map((t) => …)` ensombrece la `t` de i18n y la **invoca** en la 27, 36, 40-41, 44-45 y 48-49. Con `items.length ≥ 1` el cuerpo corre en el primer render → `TypeError: t is not a function`. `UpcomingPanel.jsx:20` igual (25, 31, 33, 37-38).
+- **No lo salva ni la rama API:** `api/_src/services/discover.js:89-90` filtra `FEATURED_EVENTS` y los mezcla **siempre**, así que `d.live` tampoco llega vacío nunca (aunque `fetchLichessTop()` falle). Y si la llamada va mal, el `catch` de `useDiscover.js:31` deja el seed local. **Las tres salidas tienen datos.**
+- **Alcance:** `/app/dashboard-pro` está en el **menú lateral** (`components/Layout.jsx:52`, entrada "Panel"), no es una URL rara que nadie abre. Cualquier usuario autenticado que haga clic en el tercer elemento de la navegación ve la página caída. Con `ProtectedRoute` delante (`App.jsx:134`, lazy en la 68).
+- **Verificado en el artefacto desplegado:** el chunk inicial que sirve producción hoy (`client/dist/assets/index-DYC_crqD.js`, el mismo hash que aparece en §1) contiene **a la vez** la literal `Samarkand` del seed y la clave `dpLiveNowBadge`. El seed no viene en una ruta perezosa: está en el chunk ya cargado, así que el crash es inmediato al montar el componente.
+- **Lo que NO hice:** no lo reproduje en un navegador autenticado contra producción (hace falta una sesión real). La cadena es determinista por lectura de código + bundle, pero si alguien la ve funcionar, que lo confirme; y si el `ErrorBoundary` está mostrando otra cosa que la caída, eso también interesa.
+- **Contradicción que arregla:** esta auditoría decía en CF-07 que los ocho crashers eran "latentes, solo se activan con datos reales", y en CF-34 que "sin torneos no se ve nada". Para seis es cierto; **para estos dos es falso**, y eran los únicos que no dependían de la BD. También es la razón por la que el plan no puede esperar a P0-b para abrir P3.
+- **Arreglo:** renombrar a `(tr)` en `LiveBar.jsx:20` y `UpcomingPanel.jsx:20` (6 líneas en total) — y como el arreglo de CF-07 entero es el mismo mechanical pass, hacerlo en el mismo commit. **No** hace falta sembrar torneos ni decidir P0-b.
+
+### CF-34 · ALTO · el catálogo público está vacío (y la base de datos, en cambio, está VIVA)
+- `GET /public/organizers` → `[]`, `GET /public/stats` → `{"byFederation":[],"bySystem":[]}`, `GET /public/tournaments` → `{"tournaments":[],"total":"0"}`, `GET /public/federations` → `[]`. La consulta (`api/_src/routes/public.js:306-317`) deriva organizadores de `users` × `tournaments.created_by`, así que **sin torneos no hay directorio**.
+- **Corrección importante a esta auditoría:** eso **no** significa que la base esté vacía ni desconectada. Probado con seis invocaciones deterministas:
+  - `GET /public/organizers/1` → `{"organizer":{"id":1,"name":"Prueba","email":"prueba@test.com","federation":""},"tournaments":[]}` → la tabla `users` existe, tiene la fila del seed y **el email se publica sin autenticar** (backend **F-17** sobre dato real).
+  - `GET /public/tournaments/999999` → `404 Torneo no encontrado` → la tabla `tournaments` existe y la consulta se ejecuta.
+  - `POST /auth/register` con payload inválido → `400 Datos inválidos` con la lista de campos → la validación corre contra la BD.
+  - `GET /newsletter/list` → `401 Token requerido` → el router de newsletter está montado y vivo.
+  El shim (`api/_src/db/supabase.js:69-84`) no tiene fallback en memoria, `public.js:15-36` no envuelve nada en `try/catch` y no existe un `router.use` de error que devuelva `200 null`, así que **la conexión a Supabase funciona: el catálogo simplemente no tiene torneos**.
+- **Qué desbloquea:** el paso que hace falta para P3 (crashers) y P5 (SEO) no es "conectar la base", es **crear datos en el despliegue canónico**. Los crashers dejan de ser hipotéticos: son el estado exacto en el que entra el primer torneo de un cliente.
+- **Nota secundaria sin resolver:** en `/public/stats` faltan las claves `total`, `active`, `finished`, `totalPlayers` y `totalOrganizers` que sí emite `public.js:287-303`; solo llegan `byFederation` y `bySystem`. Comprobar si hay otra rama de respuesta o si esos `COUNT` fallan en silencio.
 
 ---
 
@@ -208,13 +264,15 @@ grep = 1. Ninguna con `width`/`height` → CLS en listas públicas (`PublicTourn
 `/newsletter` y `/newsletters` (`App.jsx:124-125`) más sus clones bajo `/app` (149-150) apuntan al mismo componente; `SearchPage` y `DirectoryPage` están montadas pública y privada (119-120 / 138-139). `/t/:slug` (`App.jsx:121`) promete slugs: `DashboardPro.jsx:104` y `EventPage.jsx:83` escriben `t.slug || t.id`, pero **`slug` no es columna de `tournaments`** (solo de `membership_plans`, `supabase/migration.sql:218`) → siempre cae al id y no hay URL semántica indexable.
 
 ### CF-30 · BAJO · cero herramientas de calidad en el repo
-No hay ESLint ni Prettier ni tests en `client/package.json:6-10`. Este es el motivo estructural de CF-01 y CF-02/CF-07: dos reglas (`no-undef`, `no-shadow`) habrían bloqueado los 8 crashers en el commit. Combinado con infra #37 (`.gitignore:15` excluye `.github/workflows/` → no hay CI).
+No hay ESLint ni Prettier ni tests en `client/package.json:6-10`. Este es el motivo estructural de CF-01 y CF-02/CF-07: dos reglas (`no-undef`, `no-shadow`) habrían bloqueado los 8 crashers en el commit — incluidos los dos de CF-43, que son los únicos que ya se están cayendo en producción. Combinado con infra #37 (`.gitignore:15` excluye `.github/workflows/` → no hay CI).
 
 ---
 
 ## 6. Verificado en producción (lo que no se podía saber leyendo código)
 
 Comandos: `curl -sI`/`curl -s` contra ambos hosts, `nslookup` en 3 resolvers, y navegador headless (`browser-use`) para consola y red.
+
+**Tras P0-a, la columna `www.chessorganizers.com` es contexto, no objetivo:** se mantiene porque explica por qué las auditorías previas medían cosas que este repo no sirve, y porque decide la migración de datos (P0-b). Todo lo accionable está en la columna derecha.
 
 | Métrica | `www.chessorganizers.com` | `chess-organizers-pro.vercel.app` |
 |---|---|---|
@@ -232,17 +290,20 @@ Comandos: `curl -sI`/`curl -s` contra ambos hosts, `nslookup` en 3 resolvers, y 
 | HSTS | `max-age=63072000` sin `includeSubDomains`/`preload` | con `includeSubDomains; preload` |
 | CSP | `Content-Security-Policy-Report-Only` (no aplica) | ausente |
 
-**Hallazgos añadidos por la ejecución:**
-- **CF-31 · CRÍTICO** — www sirve HTML para *todas* las rutas API (`/health`, `/discover`, `/public/*`, `/newsletter/*` → 200 `text/html`). El dominio canónico no tiene backend serverless; cualquier código que asuma `/api` queda roto ahí.
-- **CF-32 · CRÍTICO** — CSR puro en ambos despliegues: sin JS no existe ni un titular, ni precios, ni directorio, ni un solo enlace interno. Google lo renderiza; Bing, buscadores de IA y scrapers sociales de WhatsApp/X/Facebook no.
-- **CF-33 · CRÍTICO** — dos proyectos Vercel concurrentes (ver §1: `CF-33` es la versión ejecutada de ese hallazgo de cabecera). Ningún despliegue de este repo afecta al tráfico real.
-- **CF-34 · ALTO** — `/public/organizers` → `[]`, `/public/stats` y `/public/tournaments` vacíos en el despliegue de este repo (desarrollado en §3).
+**Hallazgos añadidos por la ejecución:** — con `www.chessorganizers.com` **fuera del objetivo** tras P0-a, los tres primeros son topología (hay que saberla) y no trabajo; se marca entre paréntesis lo que sigue siendo accionable en el host canónico.
+- **CF-31 · CRÍTICO** — www sirve HTML para *todas* las rutas API (`/health`, `/discover`, `/public/*`, `/newsletter/*` → 200 `text/html`). El dominio `.com` no tiene backend serverless; **en el host canónico el equivalente vivo es CF-06** (faltan los rewrites `/groups` y `/team_members`, y responden HTML con 200).
+- **CF-32 · CRÍTICO** — CSR puro en **ambos** despliegues, así que sí aplica al canónico: sin JS no existe ni un titular, ni precios, ni directorio, ni un solo enlace interno. Google lo renderiza; Bing, buscadores de IA y scrapers sociales de WhatsApp/X/Facebook no.
+- **CF-33 · CRÍTICO** — dos proyectos Vercel concurrentes (ver §1: `CF-33` es la versión ejecutada de ese hallazgo de cabecera). **Resuelto el 2026-11-10:** el objetivo es `*.vercel.app`, y por tanto este hallazgo pasa de "ningún despliegue de este repo afecta al tráfico real" a "los usuarios del dominio `.com` no reciben lo de este repo", que es una decisión de producto, no un defecto.
+- **CF-34 · ALTO** — `/public/organizers`, `/public/stats`, `/public/tournaments` y `/public/federations` devuelven catálogo vacío **sobre una base de datos que sí responde** (desarrollado en §3, con las pruebas que lo demuestran).
 - **CF-35 · ALTO** — canonical idéntico para todas las rutas + sitemap sin páginas comerciales (desarrollado en §3).
 - **CF-36 · ALTO** — `/health` con literales hardcodeados `no-db` (desarrollado en §3).
 - **CF-37 · ALTO** — CORS roto entre los dos orígenes: eco del propio origin ignorando el `Origin` remitido (desarrollado en §3).
-- **CF-38 · MEDIO** — `/assets/*` en www con `max-age=0, must-revalidate` (los headers del `vercel.json` del repo no aplican en ese proyecto) y ~600 KB de JS comprimido antes de hidratar.
-- **CF-39 · MEDIO** — error persistente `FirebaseError: Missing or insufficient permissions` para usuarios anónimos en www (reglas de Firestore mal puestas; posible fallo silencioso de datos).
-- **CF-40 · BAJO** — colisión `/newsletter` (`GET`→200 HTML, `HEAD`→401 JSON), cold start de 5,85 s, HSTS sin `preload`, título del index sin modificador de marca.
+- **CF-38 · MEDIO** — `/assets/*` en www con `max-age=0, must-revalidate` (los headers del `vercel.json` del repo no aplican en ese proyecto) y ~600 KB de JS comprimido antes de hidratar. **Fuera del objetivo tras P0-a**: en `*.vercel.app` los headers son correctos (`vercel.json:69-73`) y el crítico inicial son ~163 KB gzip (CF-10).
+- **CF-39 · MEDIO** — error persistente `FirebaseError: Missing or insufficient permissions` para usuarios anónimos en www (reglas de Firestore mal puestas; posible fallo silencioso de datos). **No hay Firebase en este repo**; solo importa si se migra contenido desde ahí (decisión P0-b).
+- **CF-40 · BAJO** — mezclado, y hay que separarlo por host: la **colisión `/newsletter`** (`GET`→200 HTML, `HEAD`→401 JSON) y el **título del index sin modificador de marca** son del canónico y siguen vivos; el **cold start de 5,85 s** y el **HSTS sin `preload`** son de www (ver la Corrección 2 de CF-41, medida el 2026-11-11: aquí `/health` responde en 0,36 s tras 45 s de reposo).
+- **CF-41 · BAJO** — el cron de calentamiento de Vercel no calienta nada: pide HTML en lugar de ejecutar la función (desarrollado en §3, con las correcciones que esto implica sobre CF-40).
+- **CF-42 · MEDIO** — "200 con HTML" tiene **dos** causas distinguibles por `x-vercel-cache`: `HIT` = catch-all estático de Vercel (faltan rewrites), `MISS` = la función corrió y su guard de SPA sirvió `index.html` (rutas API sin barra final fuera de `API_PREFIXES`). Desarrollado en §3.
+- **CF-43 · CRÍTICO** — `/app/dashboard-pro` cae **hoy**, sin datos y sin decidir nada: `useDiscover.js:7` arranca con el seed poblado, `LiveBar.jsx:20` / `UpcomingPanel.jsx:20` ensombrecen la `t` de i18n sobre una lista que nunca está vacía, y la ruta está en el menú lateral (`Layout.jsx:52`). Es la verificación en producción que invalida el "todos los crashers son latentes" de CF-07. Desarrollado en §3.
 
 **No pudimos verificar:**
 - `vercel whoami/ls/inspect` fallan en esta máquina (`fetch failed` / npm dist-tags); la topología se inferó por DNS + ETags + bundles. **No confirmado** en qué proyecto Vercel vive www ni sus variables de entorno.
@@ -254,8 +315,8 @@ Comandos: `curl -sI`/`curl -s` contra ambos hosts, `nslookup` en 3 resolvers, y 
 
 ## 7. Las 5 palancas de la capa cliente
 
-1. **Los 8 crashers latentes** (CF-01 + CF-02 + CF-07): una línea de `import` y siete renombrados de parámetro. Devuelven `/public/tournament/:id`, `/public`, `/public/players/:id`, el panel de árbitros y el dashboard pro. **Mayor impacto por línea tocada de toda la auditoría**, y hoy están invisibles solo porque la base está vacía.
+1. **Los 8 crashers de `t`** (CF-01 + CF-02 + CF-07): una línea de `import` y siete renombrados de parámetro. Devuelven `/public/tournament/:id`, `/public`, `/public/players/:id`, el panel de árbitros y el dashboard pro. **Mayor impacto por línea tocada de toda la auditoría.** Seis son latentes porque el catálogo público no tiene ni un torneo (CF-34), pero **`LiveBar` y `UpcomingPanel` no lo son**: su lista viene poblada por el seed local de `useDiscover.js:7`, así que `/app/dashboard-pro` cae hoy al `ErrorBoundary` sin necesitar ningún dato (CF-43).
 2. **Linter + CI antes que cualquier otra cosa** (CF-30 + infra #37): `eslint` con `no-undef`, `no-shadow` sobre `t` y `react-hooks/exhaustive-deps` en un workflow publicable. Es lo que evita reeditar esta misma lista dentro de tres meses.
-3. **Índice público real** (CF-03 + CF-17 + CF-16 + CF-35): pre-render de las 6 páginas públicas, `robots.txt`, `sitemap.xml` dinámico, JSON-LD, `hreflang` y rutas `/es|en|fr|de|pt/`, con `X-Robots-Tag: noindex` en `/app/*`. Sin esto el directorio no genera tráfico orgánico.
+3. **Índice público real** (CF-03 + CF-17 + CF-16 + CF-32): pre-render de las 6 páginas públicas, `robots.txt`, `sitemap.xml` dinámico, JSON-LD, `hreflang` y rutas `/es|en|fr|de|pt/`, con `X-Robots-Tag: noindex` en `/app/*`. El canonical por ruta sale de `PUBLIC_URL`, que tras P0-a ya es el dominio correcto. Sin esto el directorio no genera tráfico orgánico.
 4. **Cortar el camino crítico** (CF-10 + CF-11): `lazy()` del ChatBot, locale con `import()`, `await import()` de `exportUtils` en el clic de exportar. Baja el chunk de `TournamentDetail` de 1,47 MB a casi nada y el JS inicial a la mitad, sin tocar diseño.
-5. **Privacidad y despliegue sin sorpresas** (CF-06 + CF-08 + CF-09): rewrites que faltan en `vercel.json`, SW sin cachear respuestas autenticadas, purga de caché en `logout()`, y sustituir el auto-`reload` por el `SWUpdatePrompt` que ya está escrito y muerto.
+5. **Privacidad y despliegue sin sorpresas** (CF-06 + CF-08 + CF-09 + CF-36 + CF-41 + CF-42): los rewrites que faltan en `vercel.json` —incluido `/health/warm`, cuyo arreglo ya está escrito y solo hay que enlazar—, una convención clara para el guard de SPA (hoy hay dos causas de "200 con HTML" y solo una está en la config), SW sin cachear respuestas autenticadas, purga de caché en `logout()`, un `/health` que abra la conexión de verdad, y sustituir el auto-`reload` por el `SWUpdatePrompt` que ya está escrito y muerto.
