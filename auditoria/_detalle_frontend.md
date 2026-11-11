@@ -185,7 +185,7 @@ Un `TypeError` (hacer `res.json()` sobre HTML, variable indefinida) llega aquí 
 - **Arreglo:** decidir por convención — o el API vive solo bajo `/api/v1/...` (que ya existe y está reescrito) y la SPA se queda con las rutas limpias, o el guard añade las formas sin barra a `API_PREFIXES`. Lo que no vale es dejarlo como está: hoy el mismo síntoma tiene dos causas y una no está en el fichero de configuración.
 
 
-### CF-43 · CRÍTICO · ✅ **ARREGLADO en `dc50baf` (pendiente de desplegar)** · `/app/dashboard-pro` cae hoy al `ErrorBoundary` — el crasher de `LiveBar`/`UpcomingPanel` **no** es latente
+### CF-43 · CRÍTICO · ✅ **ARREGLADO y DESPLEGADO en producción** (`dc50baf` → deploy CLI 2026-11-11 03:58 UTC) · `/app/dashboard-pro` cae hoy al `ErrorBoundary` — el crasher de `LiveBar`/`UpcomingPanel` **no** es latente
 - **Cadena completa, tres eslabones verificados:**
   1. `client/src/hooks/useDiscover.js:7` — el estado inicial **ya es poblado**: `useState({ live: LIVE_SEED, upcoming: UPCOMING_SEED, finished: FINISHED_SEED })`. `LIVE_SEED` (`client/src/data/chessSources.js:49`) empieza con el objeto `feat-olympiad-2026-open`. No hay ningún momento con `items = []`.
   2. `client/src/pages/DashboardPro.jsx:32,118-119` — pasa ese estado directo a `<LiveBar items={live}>` y `<UpcomingPanel items={upcoming}>`.
@@ -196,7 +196,13 @@ Un `TypeError` (hacer `res.json()` sobre HTML, variable indefinida) llega aquí 
 - **Lo que NO hice:** no lo reproduje en un navegador autenticado contra producción (hace falta una sesión real). La cadena es determinista por lectura de código + bundle, pero si alguien la ve funcionar, que lo confirme; y si el `ErrorBoundary` está mostrando otra cosa que la caída, eso también interesa.
 - **Contradicción que arregla:** esta auditoría decía en CF-07 que los ocho crashers eran "latentes, solo se activan con datos reales", y en CF-34 que "sin torneos no se ve nada". Para seis es cierto; **para estos dos es falso**, y eran los únicos que no dependían de la BD. También es la razón por la que el plan no puede esperar a P0-b para abrir P3.
 - **Arreglo:** renombrar a `(tr)` en `LiveBar.jsx:20` y `UpcomingPanel.jsx:20` (6 líneas en total) — y como el arreglo de CF-07 entero es el mismo mechanical pass, hacerlo en el mismo commit. **No** hace falta sembrar torneos ni decidir P0-b.
-- **Estado (2026-11-11):** echo en `dc50baf`. Los dos `.map` pasan a `(tr)` y todas las llamadas reales a `t(...)` quedan intactas; `npm run build` compila y ningún `map((t)` sobrevive en `components/Discover/`. Quedan los otros seis renombrados de CF-07 (latentes). **No desplegado:** la verificación en producción sigue pendiente, y con ella el criterio de aceptación 1 de P3.
+- **Estado (2026-11-11):** desplegado en producción vía `vercel deploy --prod` desde el árbol de `dc50baf` (**sin** `git push`: el repo `ajedrezpremium/Chess_Organizers_Pro` es público y los commits `a52f722`/`e6e81ea` llevan la auditoría con los huecos de auth aún abiertos; esa fue la razón de separar deploy de push).
+- **Verificado en el artefacto vivo, con control positivo y negativo:**
+  - Antes del deploy, el chunk servido (`DashboardPro-DAZJyBF2.js`, 15.999 B) contenía literalmente el crasher: `.map(a=>{const i=V(a);…})` invocando `a("dp.…")` en LiveBar y `.map(l=>{const c=l.officialUrl||…})` invocando `l("dp.dpWebOfficial")` en UpcomingPanel.
+  - Escáner de ámbitos con apareo de llaves sobre la fuente: **1 crasher** en cada archivo en `dc50baf^`, **0** en `dc50baf` (control de que el escáner no está ciego).
+  - El chunk que sirve el alias hoy (`DashboardPro-Ca43WisN.js`, 15.991 B, `Last-Modified` 03:58:58 UTC) es **byte a byte idéntico** al build local del commit, y el escáner le pasa por encima: 0 cuerpos de `.map` con el parámetro invocado.
+  - `/app/dashboard-pro` sin sesión redirige a `/login` (`ProtectedRoute`) y la app arranca limpia con el chunk nuevo (`index-BMVRDY00.js`), un único SW activo y **sin** `ErrorBoundary` visible.
+- **Lo que sigue sin hacer:** el render autenticado. Hace falta una contraseña real en `/login` y aquí no se introducen credenciales. El criterio 1 de P3 queda **abierto hasta que alguien entre con una cuenta y pulse "Panel"**. Lo que sí queda probado es que el archivo que producía el `TypeError` ya no está en el bundle desplegado.
 
 ### CF-34 · ALTO · el catálogo público está vacío (y la base de datos, en cambio, está VIVA)
 - `GET /public/organizers` → `[]`, `GET /public/stats` → `{"byFederation":[],"bySystem":[]}`, `GET /public/tournaments` → `{"tournaments":[],"total":"0"}`, `GET /public/federations` → `[]`. La consulta (`api/_src/routes/public.js:306-317`) deriva organizadores de `users` × `tournaments.created_by`, así que **sin torneos no hay directorio**.

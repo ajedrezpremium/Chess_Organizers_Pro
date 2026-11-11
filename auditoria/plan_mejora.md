@@ -17,7 +17,7 @@
 | Integridad competitiva / autorización | F-01…F-08, F-09…F-23, infra #19–#23, CF-08 | cualquier usuario reescribe resultados, borra actas, se hace admin; los pagos de Stripe no activan membresías | **P2** |
 | Fuente de verdad y esquema | infra #1–#10, #14–#18, CF-34 | `migrate()` crea 5 de 19 tablas con DDL divergente del real; el catálogo público está vacío sobre una base conectada | **P1** |
 | Topología de despliegue | CF-32, CF-33, CF-36, CF-42, infra #27–#32, #37 | `/robots.txt` y `/sitemap.xml` devuelven HTML; `/health` miente; Docker empaqueta el fork obsoleto; sin CI | **P4** |
-| Crashers de cliente | CF-01, CF-02, CF-07, CF-43 | 8 páginas/paneles revientan; **2 ya arreglados en `dc50baf`** (`/app/dashboard-pro` caía sin necesitar datos), quedan 6 latentes + CF-01 | **P3** |
+| Crashers de cliente | CF-01, CF-02, CF-07, CF-43 | 8 páginas/paneles revientan; **2 ya en producción** (`dc50baf` + deploy 2026-11-11), quedan 6 latentes + CF-01 | **P3** |
 | Visibilidad (SEO + i18n) | CF-03, CF-16, CF-17, CF-04 | CSR puro, 806 B de index sin metas, sin robots/sitemap/JSON-LD, landing solo en español | **P5** |
 | Rendimiento | CF-10, CF-11, CF-05, infra #36, #43–#45 | 1,47 MB en el chunk de torneo; 163 KB gzip en el crítico de la home | **P6** |
 | Accesibilidad y deuda | CF-18…CF-30, infra #8, backend F-49…F-57 | WCAG, módulos huérfanos, endpoints muertos | **P7** |
@@ -113,7 +113,7 @@ Vuelta de tuerca a las sondas, ya con `*.vercel.app` como único objetivo. Cuatr
 
 | IDs | Trabajo | Esf. |
 |---|---|---|
-| **CF-43** ✅ | **Hecho en `dc50baf` (2026-11-11), pendiente de desplegar.** `/app/dashboard-pro` (entrada "Panel" del menú lateral, `Layout.jsx:52`) caía al `ErrorBoundary` en el primer render: `useDiscover.js:7` inicializa con `LIVE_SEED` poblado, y `LiveBar.jsx:20` + `UpcomingPanel.jsx:20` ensombrecían la `t` de i18n sobre una lista que **nunca** está vacía (`services/discover.js:89-90` garantiza que la rama API tampoco la devuelve vacía). Los dos renombrados a `(tr)` están hechos y `npm run build` compila; falta el criterio de aceptación 1 contra producción. | S (6 líneas) |
+| **CF-43** ✅ | **Hecho en `dc50baf` y YA EN PRODUCCIÓN** (deploy CLI 2026-11-11 03:58 UTC, sin `git push` — ver CF-43 en `_detalle_frontend.md`). `/app/dashboard-pro` (entrada "Panel" del menú lateral, `Layout.jsx:52`) caía al `ErrorBoundary` en el primer render: `useDiscover.js:7` inicializa con `LIVE_SEED` poblado, y `LiveBar.jsx:20` + `UpcomingPanel.jsx:20` ensombrecían la `t` de i18n sobre una lista que **nunca** está vacía (`services/discover.js:89-90` garantiza que la rama API tampoco la devuelve vacía). Probado en el bundle vivo: el chunk desplegado es idéntico byte a byte al build corregido. | S (6 líneas) |
 | CF-01 | `client/src/pages/PublicTournament.jsx:80` usa `<Helmet>` sin importar `react-helmet-async` → `ReferenceError` en `/public/tournament/:id`, la URL que se comparte por WhatsApp. Es el **único JSX indefinido de los 98 archivos** del cliente (AST verificado). | S (1 línea) |
 | CF-02 + CF-07 | `t` de i18n ensombrecida por el parámetro del `map` en 8 archivos → `TypeError: t is not a function`: `pages/PublicTournamentsList.jsx:132` (143/147/150), `pages/PublicPlayerProfile.jsx:87` (95/103), `pages/ArbiterTournamentsList.jsx:41` (49/53), `pages/PlayerDashboard.jsx:85` (95,115-118), `pages/DashboardPro.jsx:90` (102-104), `components/Discover/LiveBar.jsx:20`, `components/Discover/UpcomingPanel.jsx:20`. Renombrar a `(tr)`. **Los dos de `components/Discover/` ya están hechos (CF-43, `dc50baf`) → quedan 6.** **Falsos positivos descartados:** `ChatBot.jsx:85 buildFAQ(t)` y `PublicTournament.jsx:214` sí funcionan. | S (6 renombrados) |
 | CF-30 | `client/package.json:6-10` no tiene ESLint ni Prettier ni tests. `no-undef` + `no-shadow` sobre `t` habrían bloqueado **los 8 anteriores en el commit**. Añadir scripts + config + `lint` en CI. | M |
@@ -122,7 +122,7 @@ Vuelta de tuerca a las sondas, ya con `*.vercel.app` como único objetivo. Cuatr
 | CF-05 + CF-20 | Métodos muertos del cliente de torneo sin `t()` en el camino crítico y 3 métodos del cliente (`searchTournaments`, `getDirectory`, `followEntity`) sin backend (CF-20) — borrar o implementar. | S |
 
 **Criterio de aceptación:**
-1. **CF-43, el único comprobable sin sembrar nada:** entrar con una cuenta recién creada y abrir "Panel" en el menú lateral (`/app/dashboard-pro`) → la página renderiza, sin `ErrorBoundary` y con la consola limpia. Antes de `dc50baf` caía con `TypeError: t is not a function` en el primer render. **Código arreglado y compilando; este criterio sigue abierto hasta desplegar.**
+1. **CF-43, el único comprobable sin sembrar nada:** entrar con una cuenta recién creada y abrir "Panel" en el menú lateral (`/app/dashboard-pro`) → la página renderiza, sin `ErrorBoundary` y con la consola limpia. Antes de `dc50baf` caía con `TypeError: t is not a function` en el primer render. **Arreglado y desplegado; el bundle vivo ya no contiene el crasher. Falta solo el vistazo autenticado** (necesita una contraseña real y aquí no se introducen), así que el criterio se cierra con un clic de cualquier usuario con sesión.
 2. `curl -s <url>/public/tournament/<id real>` + navegador: sin `ErrorBoundary`, con `<title>` correcto.
 3. `/public` y `/public/players/:id` renderizan con datos reales (cargar 1 torneo semilla y comprobar).
 4. `npm run lint` en verde en CI, con `no-undef` y `no-shadow` activos, y el pipeline bloqueando el merge. El canario era `LiveBar.jsx:20`, pero `dc50baf` ya lo renombró: a partir de ahora hay que demostrar `no-shadow` con un fixture de prueba (un `.map((t) => t('x'))` en un archivo de test) o, mientras queden, con los 6 restantes de CF-07.
@@ -236,7 +236,7 @@ Orden que propongo, en escalones:
 
 | Orden | Trabajo | IDs | Esf. |
 |---|---|---|---|
-| 1 | ✅ **hecho en `dc50baf`** — los 2 renombrados de `LiveBar`/`UpcomingPanel`, la página del menú lateral que **ya estaba caída**. Falta desplegar y cerrar el criterio 1 de P3. | **CF-43** (+CF-07) | <30 min |
+| 1 | ✅ **hecho y en producción** (`dc50baf` + deploy 2026-11-11) — los 2 renombrados de `LiveBar`/`UpcomingPanel`, la página del menú lateral que estaba caída. Solo falta el vistazo autenticado. | **CF-43** (+CF-07) | <30 min |
 | 2 | import de `Helmet` que faltaba | CF-01 | minutos |
 | 3 | los 6 renombrados restantes de `t` | CF-02, CF-07 | <1 h |
 | 4 | ignorar `role` en el registro | F-05, infra #20 | <1 h |
