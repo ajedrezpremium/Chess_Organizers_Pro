@@ -61,7 +61,6 @@
     { "source": "/api/v1", "destination": "/api/index.js" },
     { "source": "/api/v1/(.*)", "destination": "/api/index.js" },
     { "source": "/app", "destination": "/index.html" },
-    { "source": "/app/(.*)", "destination": "/$1" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
