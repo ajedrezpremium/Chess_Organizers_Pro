@@ -129,26 +129,26 @@ export default function PublicTournamentsList() {
           </div>
         ) : (
           <div className="grid gap-3">
-            {tournaments.map((t) => (
-              <Link key={t.id} to={`/public/tournament/${t.id}`}
+            {tournaments.map((tr) => (
+              <Link key={tr.id} to={`/public/tournament/${tr.id}`}
                 className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 hover:bg-gray-800/50 transition block"
-                style={t.primary_color ? { borderLeftColor: t.primary_color, borderLeftWidth: '3px' } : {}}>
+                style={tr.primary_color ? { borderLeftColor: tr.primary_color, borderLeftWidth: '3px' } : {}}>
                 <div className="flex items-center gap-3">
-                  {t.logo_url && <img src={t.logo_url} alt="" className="w-8 h-8 object-contain rounded shrink-0" />}
+                  {tr.logo_url && <img src={tr.logo_url} alt="" className="w-8 h-8 object-contain rounded shrink-0" />}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-3">
-                      <h2 className="font-semibold text-white text-lg truncate">{t.name}</h2>
+                      <h2 className="font-semibold text-white text-lg truncate">{tr.name}</h2>
                       <span className={`shrink-0 px-2 py-0.5 rounded-full text-xs font-medium ${
-                        t.status === 'active' ? 'bg-green-900 text-green-300' : 'bg-blue-900 text-blue-300'
-                      }`}>{t.status === 'active' ? t('nav.live') : t('nav.finished')}</span>
+                        tr.status === 'active' ? 'bg-green-900 text-green-300' : 'bg-blue-900 text-blue-300'
+                      }`}>{tr.status === 'active' ? t('nav.live') : t('nav.finished')}</span>
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-gray-500">
-                      <span>{SYS_LABELS[t.system] || t.system}</span>
-                      <span>{t('tournament.roundsCount', { n: t.n_rounds })}</span>
-                      {t.federation && <span>{t.federation}</span>}
-                      {t.city && <span>{t.city}</span>}
-                      {t.player_count > 0 && <span>{t('tournament.playerCount', { n: t.player_count })}</span>}
-                      {t.start_date && <span>{t.start_date}</span>}
+                      <span>{SYS_LABELS[tr.system] || tr.system}</span>
+                      <span>{t('tournament.roundsCount', { n: tr.n_rounds })}</span>
+                      {tr.federation && <span>{tr.federation}</span>}
+                      {tr.city && <span>{tr.city}</span>}
+                      {tr.player_count > 0 && <span>{t('tournament.playerCount', { n: tr.player_count })}</span>}
+                      {tr.start_date && <span>{tr.start_date}</span>}
                     </div>
                   </div>
                 </div>

@@ -82,31 +82,31 @@ export default function PlayerDashboard() {
           </div>
         ) : (
           <div className="space-y-3">
-            {tournaments.map((t) => {
-              const isExpanded = expandedTournament === t.id;
+            {tournaments.map((tr) => {
+              const isExpanded = expandedTournament === tr.id;
               return (
-                <div key={t.id} className="bg-fide-800 border border-fide-700/50 rounded-xl overflow-hidden">
-                  <button onClick={() => setExpandedTournament(isExpanded ? null : t.id)}
+                <div key={tr.id} className="bg-fide-800 border border-fide-700/50 rounded-xl overflow-hidden">
+                  <button onClick={() => setExpandedTournament(isExpanded ? null : tr.id)}
                     className="w-full flex items-center justify-between px-5 py-4 hover:bg-fide-700/30 transition">
                     <div className="text-left">
-                      <div className="font-medium text-white">{t.name}</div>
+                      <div className="font-medium text-white">{tr.name}</div>
                       <div className="text-xs text-fide-500 mt-0.5">
-                        {t.federation && <span>{t.federation} · </span>}
-                        {t.system} · {t('tournament.roundsCount', { n: t.n_rounds })}
-                        {t.finished_date && <span> · {new Date(t.finished_date).toLocaleDateString()}</span>}
+                        {tr.federation && <span>{tr.federation} · </span>}
+                        {tr.system} · {t('tournament.roundsCount', { n: tr.n_rounds })}
+                        {tr.finished_date && <span> · {new Date(tr.finished_date).toLocaleDateString()}</span>}
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="text-right">
-                        <div className="text-sm font-bold text-amber-400">{t.player_score?.toFixed(1) || '-'}</div>
-                        <div className="text-[10px] text-fide-500">/{t.n_rounds}</div>
+                        <div className="text-sm font-bold text-amber-400">{tr.player_score?.toFixed(1) || '-'}</div>
+                        <div className="text-[10px] text-fide-500">/{tr.n_rounds}</div>
                       </div>
                       <svg className={`w-4 h-4 text-fide-500 transition ${isExpanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                       </svg>
                     </div>
                   </button>
-                  {isExpanded && t.rounds && (
+                  {isExpanded && tr.rounds && (
                     <div className="border-t border-fide-700/50 px-5 py-3">
                       <div className="table-wrap">
                         <table className="w-full text-sm">
@@ -119,7 +119,7 @@ export default function PlayerDashboard() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-fide-700/30">
-                            {t.rounds.map((r) => (
+                            {tr.rounds.map((r) => (
                               <tr key={r.round_number} className="text-fide-300">
                                 <td className="px-2 py-2 text-fide-500">{r.round_number}</td>
                                 <td className="px-2 py-2">{r.white_name}{r.white_rating ? ` (${r.white_rating})` : ''}</td>

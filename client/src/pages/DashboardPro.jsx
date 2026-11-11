@@ -87,21 +87,21 @@ export default function DashboardPro() {
               ]} value={tab} onChange={setTab} />
             </div>
             <div className="p-3 space-y-2 max-h-[420px] overflow-auto">
-              {shown.map((t) => (
-                <div key={t.id} className={`border border-gray-100 dark:border-fide-700 rounded-xl hover:border-amber-400 transition ${dense ? 'p-2' : 'p-3'}`}>
+              {shown.map((tr) => (
+                <div key={tr.id} className={`border border-gray-100 dark:border-fide-700 rounded-xl hover:border-amber-400 transition ${dense ? 'p-2' : 'p-3'}`}>
                   <div className="flex items-center gap-2">
-                    <h4 className="font-bold text-xs dark:text-white truncate flex-1">{t.name}</h4>
-                    <Badge tone={STATUS_STYLES[groupOf(t)] || STATUS_STYLES.pending}>{t.status}</Badge>
+                    <h4 className="font-bold text-xs dark:text-white truncate flex-1">{tr.name}</h4>
+                    <Badge tone={STATUS_STYLES[groupOf(tr)] || STATUS_STYLES.pending}>{tr.status}</Badge>
                   </div>
                   {!dense && (
                     <p className="text-[11px] text-gray-500 dark:text-fide-400 mt-0.5">
-                      {[t.city, t.n_rounds ? `${t.n_rounds}R` : null, t.player_count != null ? `${t.player_count}j` : null].filter(Boolean).join(' · ')}
+                      {[tr.city, tr.n_rounds ? `${tr.n_rounds}R` : null, tr.player_count != null ? `${tr.player_count}j` : null].filter(Boolean).join(' · ')}
                     </p>
                   )}
                   <div className={`flex gap-1.5 ${dense ? 'mt-1.5' : 'mt-2'}`}>
-                    <Link to={`/app/events/${t.id}`} className={`flex-1 text-center text-[11px] font-bold bg-fide-800 dark:bg-fide-700 text-white rounded-lg px-2 hover:bg-fide-700 ${dense ? 'py-1' : 'py-1.5'}`}>{t('dp.dpEnter')}</Link>
-                    <Link to={`/app/tournament/${t.id}`} title={t('dp.dpManage')} className={`text-[11px] border border-gray-200 dark:border-fide-700 rounded-lg px-2 dark:text-fide-200 ${dense ? 'py-1' : 'py-1.5'}`}>⚙</Link>
-                    <Link to={`/t/${t.slug || t.id}`} title={t('dp.dpPublic')} className={`text-[11px] border border-gray-200 dark:border-fide-700 rounded-lg px-2 ${dense ? 'py-1' : 'py-1.5'}`}>👁</Link>
+                    <Link to={`/app/events/${tr.id}`} className={`flex-1 text-center text-[11px] font-bold bg-fide-800 dark:bg-fide-700 text-white rounded-lg px-2 hover:bg-fide-700 ${dense ? 'py-1' : 'py-1.5'}`}>{t('dp.dpEnter')}</Link>
+                    <Link to={`/app/tournament/${tr.id}`} title={t('dp.dpManage')} className={`text-[11px] border border-gray-200 dark:border-fide-700 rounded-lg px-2 dark:text-fide-200 ${dense ? 'py-1' : 'py-1.5'}`}>⚙</Link>
+                    <Link to={`/t/${tr.slug || tr.id}`} title={t('dp.dpPublic')} className={`text-[11px] border border-gray-200 dark:border-fide-700 rounded-lg px-2 ${dense ? 'py-1' : 'py-1.5'}`}>👁</Link>
                   </div>
                 </div>
               ))}

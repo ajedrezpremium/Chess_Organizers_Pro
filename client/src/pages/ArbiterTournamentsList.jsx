@@ -38,19 +38,19 @@ export default function ArbiterTournamentsList() {
             <Link to="/" className="text-amber-500 text-xs hover:underline mt-2 inline-block">{t('arbiter.dashboard')}</Link>
           </div>
         ) : (
-          tournaments.map((t) => (
-            <Link key={t.id} to={`/arbiter/tournament/${t.id}`}
+          tournaments.map((tr) => (
+            <Link key={tr.id} to={`/arbiter/tournament/${tr.id}`}
               className="bg-gray-900 border border-gray-800 rounded-xl p-4 block hover:border-gray-700 transition">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h2 className="font-semibold text-sm truncate">{t.name}</h2>
+                  <h2 className="font-semibold text-sm truncate">{tr.name}</h2>
                   <div className="flex flex-wrap gap-2 mt-1 text-[10px] text-gray-500">
-                    <span>{t.system}</span>
-                    <span>{t('tournament.roundsCount', { n: t.n_rounds })}</span>
-                    {t.federation && <span>{t.federation}</span>}
+                    <span>{tr.system}</span>
+                    <span>{t('tournament.roundsCount', { n: tr.n_rounds })}</span>
+                    {tr.federation && <span>{tr.federation}</span>}
                   </div>
                 </div>
-                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium ${t.status === 'active' ? 'bg-green-900 text-green-300' : 'bg-blue-900 text-blue-300'}`}>{t.status === 'active' ? t('tournament.live') : t('tournament.finished')}</span>
+                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium ${tr.status === 'active' ? 'bg-green-900 text-green-300' : 'bg-blue-900 text-blue-300'}`}>{tr.status === 'active' ? t('tournament.live') : t('tournament.finished')}</span>
               </div>
             </Link>
           ))
