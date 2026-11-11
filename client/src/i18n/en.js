@@ -51,7 +51,7 @@ export default {
   register: {
     title: 'Registration', subtitle: 'Fill the form to register',
     name: 'Name', lastName: 'Last Name', email: 'Email', fideId: 'FIDE ID',
-    rating: 'ELO', federation: 'Federation', title: 'Title', phone: 'Phone', notes: 'Notes',
+    rating: 'ELO', federation: 'Federation', fideTitle: 'Title', phone: 'Phone', notes: 'Notes',
     submit: 'Submit request', success: 'Registration request submitted successfully',
     nameRequired: 'Name is required',
     notAvailable: 'Registration not available', viewTournaments: 'View tournaments',
@@ -181,7 +181,7 @@ activeFeedTitle: 'Active Tournaments — Pending',
     playerEnrolled: 'Player enrolled', linkCopied: 'Registration link copied',
     fideId: 'FIDE ID', name: 'Name', lastName: 'Last Name', federation: 'Federation',
     noCategory: 'No category', categoryUpdated: 'Category updated',
-    category: 'Category', fideRating: 'FIDE Rating', title: 'Title', rating: 'Rating', fed: 'Fed',
+    category: 'Category', fideRating: 'FIDE Rating', titleCol: 'Title', rating: 'Rating', fed: 'Fed',
     pts: 'Pts', seed: '#',
   },
   chat: {

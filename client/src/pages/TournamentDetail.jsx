@@ -50,10 +50,10 @@ export default function TournamentDetail() {
   const autoRefreshRef = useRef(null);
 
   const load = useCallback(async () => {
-    const [t, p, r, g] = await Promise.all([
+    const [torneo, p, r, g] = await Promise.all([
       api.getTournament(id), api.listTournamentPlayers(id), api.listRounds(id), api.listGroups(id),
     ]);
-    setTournament(t); setPlayers(p); setRounds(r); setGroups(g);
+    setTournament(torneo); setPlayers(p); setRounds(r); setGroups(g);
   }, [id]);
 
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
@@ -238,7 +238,7 @@ export default function TournamentDetail() {
         {tab === 'players' && <PlayersTab tournamentId={id} players={players} groups={groups} onUpdate={load} />}
         {tab === 'registrations' && <LazyTab><RegistrationsTab tournamentId={id} /></LazyTab>}
         {tab === 'teams' && <LazyTab><TeamsTab tournamentId={id} players={players} /></LazyTab>}
-        {tab === 'matches' && <LazyTab><MatchesTab tournamentId={id} players={players} teams={teams} /></LazyTab>}
+        {tab === 'matches' && <LazyTab><MatchesTab tournamentId={id} players={players} /></LazyTab>}
         {tab === 'rounds' && <RoundsTab tournament={tournament} rounds={rounds} players={players} onGenerate={handleGenerate} onResult={handleResult} onClose={handleClose} onPublish={handlePublish} onAddPairing={handleAddPairing} onDeletePairing={handleDeletePairing} onSwapColors={handleSwapColors} />}
         {tab === 'standings' && <StandingsTab standings={standings} onLoad={loadStandings} autoRefresh={tournament?.status !== 'finished'} />}
         {tab === 'groups' && <GroupsTab tournamentId={id} groups={groups} tournament={tournament} onUpdate={load} />}
@@ -480,7 +480,7 @@ function PlayersTab({ tournamentId, players, groups, onUpdate }) {
           <div className="table-wrap">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 dark:bg-fide-900 text-gray-600 dark:text-fide-300">
-                <tr><th className="text-left px-4 py-2 font-medium">{t('playersTab.seed')}</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.name')}</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.title')}</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.rating')}</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.fed')}</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.category')}</th><th className="text-left px-4 py-2 font-medium">Grupo</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.pts')}</th><th className="text-center px-4 py-2 font-medium">Acciones</th></tr>
+                <tr><th className="text-left px-4 py-2 font-medium">{t('playersTab.seed')}</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.name')}</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.titleCol')}</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.rating')}</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.fed')}</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.category')}</th><th className="text-left px-4 py-2 font-medium">Grupo</th><th className="text-left px-4 py-2 font-medium">{t('playersTab.pts')}</th><th className="text-center px-4 py-2 font-medium">Acciones</th></tr>
               </thead>
               <tbody className="divide-y dark:divide-fide-700">
                 {localPlayers.map((p) => {
@@ -1310,7 +1310,7 @@ function ScheduleTab({ tournament, rounds, onUpdate }) {
   };
 
   const save = async (rid) => {
-    const s = local.find((s) => s.id === rid);
+    const s = local.find((row) => row.id === rid);
     try {
       await api.scheduleRound(rid, s.scheduled_at || null, s.duration);
       toast.success(t('schedule.saved'));
@@ -1416,7 +1416,7 @@ function ScheduleTab({ tournament, rounds, onUpdate }) {
               const lastDay = endDateCalc ? new Date(endDateCalc.getFullYear(), endDateCalc.getMonth() + 1, 0) : new Date();
               firstDay.setDate(firstDay.getDate() - firstDay.getDay());
               const weeks = [];
-              let cursor = new Date(firstDay);
+              const cursor = new Date(firstDay);
               while (cursor <= lastDay) {
                 const week = [];
                 for (let d = 0; d < 7; d++) {
@@ -1499,8 +1499,8 @@ function ScheduleTab({ tournament, rounds, onUpdate }) {
               let csv = 'Ronda,Fecha,Hora,Duración (min)\n';
               for (const s of sortedByDate) {
                 const d = s.scheduled_at?.slice(0, 10) || '';
-                const t = s.scheduled_at?.slice(11, 16) || '';
-                csv += `${s.round_number},${d},${t},${s.duration || ''}\n`;
+                const timeStr = s.scheduled_at?.slice(11, 16) || '';
+                csv += `${s.round_number},${d},${timeStr},${s.duration || ''}\n`;
               }
               const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
               const url = URL.createObjectURL(blob);

@@ -30,9 +30,9 @@ export default function PublicOrganizerProfile() {
   );
 
   const { organizer, tournaments } = data;
-  const active = tournaments.filter((t) => t.status === 'active').length;
-  const finished = tournaments.filter((t) => t.status === 'finished').length;
-  const totalPlayers = tournaments.reduce((sum, t) => sum + (t.player_count || 0), 0);
+  const active = tournaments.filter((tr) => tr.status === 'active').length;
+  const finished = tournaments.filter((tr) => tr.status === 'finished').length;
+  const totalPlayers = tournaments.reduce((sum, tr) => sum + (tr.player_count || 0), 0);
 
   return (
     <>
@@ -80,25 +80,25 @@ export default function PublicOrganizerProfile() {
           <div className="text-center py-12 text-gray-600"><p>Sin torneos</p></div>
         ) : (
           <div className="grid gap-3">
-            {tournaments.map((t) => (
-              <Link key={t.id} to={`/public/tournament/${t.id}`}
+            {tournaments.map((tr) => (
+              <Link key={tr.id} to={`/public/tournament/${tr.id}`}
                 className="bg-gray-900 border border-gray-800 rounded-xl p-4 hover:border-gray-700 hover:bg-gray-800/50 transition block">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="font-semibold text-white">{t.name}</h3>
+                    <h3 className="font-semibold text-white">{tr.name}</h3>
                     <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1 text-sm text-gray-500">
-                      <span>{SYS_LABELS[t.system] || t.system}</span>
-                      <span>{t.n_rounds} rondas</span>
-                      {t.federation && <span>{t.federation}</span>}
-                      {t.city && <span>{t.city}</span>}
-                      {t.start_date && <span>{t.start_date}</span>}
+                      <span>{SYS_LABELS[tr.system] || tr.system}</span>
+                      <span>{tr.n_rounds} rondas</span>
+                      {tr.federation && <span>{tr.federation}</span>}
+                      {tr.city && <span>{tr.city}</span>}
+                      {tr.start_date && <span>{tr.start_date}</span>}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs text-gray-500">{t.player_count || 0} jug.</span>
+                    <span className="text-xs text-gray-500">{tr.player_count || 0} jug.</span>
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                      t.status === 'active' ? 'bg-green-900 text-green-300' : 'bg-blue-900 text-blue-300'
-                    }`}>{t.status}</span>
+                      tr.status === 'active' ? 'bg-green-900 text-green-300' : 'bg-blue-900 text-blue-300'
+                    }`}>{tr.status}</span>
                   </div>
                 </div>
               </Link>

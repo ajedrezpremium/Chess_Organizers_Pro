@@ -17,11 +17,11 @@ export default function PublicTV() {
 
   const load = useCallback(async () => {
     try {
-      const [t, r] = await Promise.all([
+      const [torneo, r] = await Promise.all([
         api.public.getTournament(id),
         api.public.getRounds(id),
       ]);
-      setTournament(t); setRounds(r);
+      setTournament(torneo); setRounds(r);
     } catch {}
   }, [id]);
 

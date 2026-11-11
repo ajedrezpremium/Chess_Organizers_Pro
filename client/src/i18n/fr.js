@@ -51,7 +51,7 @@ export default {
   register: {
     title: 'Inscription', subtitle: 'Remplissez le formulaire',
     name: 'Nom', lastName: 'Prénom', email: 'Email', fideId: 'ID FIDE',
-    rating: 'ELO', federation: 'Fédération', title: 'Titre', phone: 'Téléphone', notes: 'Notes',
+    rating: 'ELO', federation: 'Fédération', fideTitle: 'Titre', phone: 'Téléphone', notes: 'Notes',
     submit: 'Envoyer', success: 'Inscription envoyée avec succès',
     nameRequired: 'Le nom est obligatoire',
     notAvailable: 'Inscription non disponible', viewTournaments: 'Voir les tournois',
@@ -181,7 +181,7 @@ export default {
     playerEnrolled: 'Joueur inscrit', linkCopied: 'Lien dinscription copié',
     fideId: 'ID FIDE', name: 'Nom', lastName: 'Prénom', federation: 'Fédération',
     noCategory: 'Sans catégorie', categoryUpdated: 'Catégorie mise à jour',
-    category: 'Catégorie', fideRating: 'Classement FIDE', title: 'Titre', rating: 'Classement', fed: 'Féd.',
+    category: 'Catégorie', fideRating: 'Classement FIDE', titleCol: 'Titre', rating: 'Classement', fed: 'Féd.',
     pts: 'Pts', seed: '#',
   },
   chat: {

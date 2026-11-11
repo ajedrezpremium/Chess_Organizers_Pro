@@ -25,12 +25,12 @@ export default function PublicTournament() {
   const load = useCallback(async () => {
     try {
       const params = groupParams(selectedGroup);
-      const [t, p, r] = await Promise.all([
+      const [torneo, p, r] = await Promise.all([
         api.public.getTournament(id),
         api.public.getPlayers(id),
         api.public.getRounds(id, params),
       ]);
-      setTournament(t); setPlayers(p); setRounds(r);
+      setTournament(torneo); setPlayers(p); setRounds(r);
     } catch (e) { setError(e.message); }
   }, [id, selectedGroup]);
 
@@ -212,9 +212,9 @@ export default function PublicTournament() {
             { key: 'h2h', label: t('tv.h2h') },
             ...(() => { try { const d = JSON.parse(tournament.documents || '[]'); return d.length > 0 ? [{ key: 'docs', label: `Documentos (${d.length})` }] : []; } catch { return []; } })(),
             { key: 'info', label: t('tournament.info') },
-          ].map((t) => (
-            <button key={t.key} onClick={() => setTab(t.key)}
-              className={`whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 transition ${tab === t.key ? 'pub-tab-active' : 'border-transparent text-gray-500 hover:text-gray-300'}`}>{t.label}</button>
+          ].map((tabItem) => (
+            <button key={tabItem.key} onClick={() => setTab(tabItem.key)}
+              className={`whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 transition ${tab === tabItem.key ? 'pub-tab-active' : 'border-transparent text-gray-500 hover:text-gray-300'}`}>{tabItem.label}</button>
           ))}
         </div>
 

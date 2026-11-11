@@ -27,7 +27,7 @@ function pickVoice(voices, locale, gender) {
 // Limpia emojis para que el TTS no los deletree.
 function speechClean(text) {
   return String(text || '')
-    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu, '')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]|\u{FE0F}/gu, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
@@ -82,18 +82,18 @@ function renderMarkdown(text) {
 export default function ChatBot() {
   const { t, locale } = useI18n();
 
-  function buildFAQ(t) {
+  function buildFAQ(tr) {
     return [
-      { q: t('chat.faq1_q'), a: t('chat.faq1_a') },
-      { q: t('chat.faq2_q'), a: t('chat.faq2_a') },
-      { q: t('chat.faq3_q'), a: t('chat.faq3_a') },
-      { q: t('chat.faq4_q'), a: t('chat.faq4_a') },
-      { q: t('chat.faq5_q'), a: t('chat.faq5_a') },
-      { q: t('chat.faq6_q'), a: t('chat.faq6_a') },
-      { q: t('chat.faq7_q'), a: t('chat.faq7_a') },
-      { q: t('chat.faq8_q'), a: t('chat.faq8_a') },
-      { q: t('chat.faq9_q'), a: t('chat.faq9_a') },
-      { q: t('chat.faq10_q'), a: t('chat.faq10_a') },
+      { q: tr('chat.faq1_q'), a: tr('chat.faq1_a') },
+      { q: tr('chat.faq2_q'), a: tr('chat.faq2_a') },
+      { q: tr('chat.faq3_q'), a: tr('chat.faq3_a') },
+      { q: tr('chat.faq4_q'), a: tr('chat.faq4_a') },
+      { q: tr('chat.faq5_q'), a: tr('chat.faq5_a') },
+      { q: tr('chat.faq6_q'), a: tr('chat.faq6_a') },
+      { q: tr('chat.faq7_q'), a: tr('chat.faq7_a') },
+      { q: tr('chat.faq8_q'), a: tr('chat.faq8_a') },
+      { q: tr('chat.faq9_q'), a: tr('chat.faq9_a') },
+      { q: tr('chat.faq10_q'), a: tr('chat.faq10_a') },
     ];
   }
 

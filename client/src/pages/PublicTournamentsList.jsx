@@ -25,7 +25,7 @@ export default function PublicTournamentsList() {
       const params = { limit: 50, ...f };
       if (f.sort === 'player_count') { params.sort = 'player_count'; delete params.sort; }
       const data = await api.public.listTournaments(params);
-      let list = data.tournaments;
+      const list = data.tournaments;
       if (f.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
       if (f.sort === 'player_count') list.sort((a, b) => (b.player_count || 0) - (a.player_count || 0));
       setTournaments(list);

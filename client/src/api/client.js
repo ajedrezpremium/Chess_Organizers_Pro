@@ -46,7 +46,6 @@ async function request(method, path, body) {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', async (e) => {
     if (e.data?.type === 'QUEUE_MUTATION') {
-      const { addToQueue } = await import('../utils/offlineQueue');
       await addToQueue(e.data.payload.method, e.data.payload.path, e.data.payload.body);
     }
     if (e.data?.type === 'SYNC_QUEUE') {

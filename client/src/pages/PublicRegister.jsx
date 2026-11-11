@@ -28,8 +28,8 @@ export default function PublicRegister() {
     Promise.all([
       api.public.getTournament(id),
       api.public.registrationStatus(id).catch(() => null),
-    ]).then(([t, rs]) => {
-      setTournament(t);
+    ]).then(([torneo, rs]) => {
+      setTournament(torneo);
       setRegStatus(rs);
     }).catch(() => setError(t('register.notAvailable')));
   }, [id]);

@@ -122,10 +122,10 @@ export default function PerformanceAnalysis({ tournamentId, tournament }) {
                   <td className={`px-4 py-3 text-center font-medium ${getTprColor(p.tpr, p.rating)}`}>
                     {p.tpr !== null ? p.tpr : '-'}
                   </td>
-                  {maxRounds > 0 && Array.from({ length: maxRounds }, (_, i) => {
-                    const d = rc[i];
+                  {maxRounds > 0 && Array.from({ length: maxRounds }, (_, roundIdx) => {
+                    const d = rc[roundIdx];
                     return (
-                      <td key={`rd${i}`} className={`px-2 py-3 text-center text-xs font-medium ${getChgColor(d !== undefined ? d * kFactor : null)}`}>
+                      <td key={`rd${roundIdx}`} className={`px-2 py-3 text-center text-xs font-medium ${getChgColor(d !== undefined ? d * kFactor : null)}`}>
                         {d !== undefined && d !== null
                           ? (d * kFactor > 0 ? '+' : '') + Math.round(d * kFactor)
                           : '-'}

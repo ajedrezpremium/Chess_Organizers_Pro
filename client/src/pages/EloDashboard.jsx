@@ -92,7 +92,7 @@ export default function EloDashboard() {
       })()
     : [];
 
-  const selected = tournaments.find((t) => t.id === selectedTid);
+  const selected = tournaments.find((tr) => tr.id === selectedTid);
 
   if (loading) {
     return (
@@ -121,8 +121,8 @@ export default function EloDashboard() {
           className="px-4 py-2 border dark:border-fide-700 rounded-xl bg-white dark:bg-fide-800 text-sm max-w-xs"
         >
           <option value="">Seleccionar torneo</option>
-          {tournaments.map((t) => (
-            <option key={t.id} value={t.id}>{t.name}</option>
+          {tournaments.map((tr) => (
+            <option key={tr.id} value={tr.id}>{tr.name}</option>
           ))}
         </select>
       </div>

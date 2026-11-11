@@ -37,16 +37,16 @@ export default function DashboardPro() {
   }, []);
 
   const groups = useMemo(() => ({
-    active: mine.filter((t) => groupOf(t) === 'active'),
-    draft: mine.filter((t) => groupOf(t) === 'draft'),
-    finished: mine.filter((t) => groupOf(t) === 'finished'),
+    active: mine.filter((tr) => groupOf(tr) === 'active'),
+    draft: mine.filter((tr) => groupOf(tr) === 'draft'),
+    finished: mine.filter((tr) => groupOf(tr) === 'finished'),
   }), [mine]);
   const shown = groups[tab] || [];
 
   const stats = useMemo(() => ({
     tournaments: mine.length,
-    players: mine.reduce((s, t) => s + (t.player_count || 0), 0),
-    finished: mine.filter((t) => groupOf(t) === 'finished').length,
+    players: mine.reduce((s, tr) => s + (tr.player_count || 0), 0),
+    finished: mine.filter((tr) => groupOf(tr) === 'finished').length,
   }), [mine]);
 
   return (

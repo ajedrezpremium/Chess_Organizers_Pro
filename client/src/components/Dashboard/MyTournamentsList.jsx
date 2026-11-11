@@ -25,19 +25,19 @@ export default function MyTournamentsList({ tournaments: initialTournaments, onO
       .finally(() => setLoading(false));
   }, [initialTournaments]);
 
-  const filtered = tournaments.filter((t) => {
+  const filtered = tournaments.filter((tr) => {
     if (tab === 'all') return true;
-    if (tab === 'active') return t.status === 'active';
-    if (tab === 'pending') return t.status === 'pending';
-    if (tab === 'finished') return t.status === 'finished';
+    if (tab === 'active') return tr.status === 'active';
+    if (tab === 'pending') return tr.status === 'pending';
+    if (tab === 'finished') return tr.status === 'finished';
     return true;
   });
 
   const counts = {
     all: tournaments.length,
-    active: tournaments.filter((t) => t.status === 'active').length,
-    pending: tournaments.filter((t) => t.status === 'pending').length,
-    finished: tournaments.filter((t) => t.status === 'finished').length,
+    active: tournaments.filter((tr) => tr.status === 'active').length,
+    pending: tournaments.filter((tr) => tr.status === 'pending').length,
+    finished: tournaments.filter((tr) => tr.status === 'finished').length,
   };
 
   if (loading) {
