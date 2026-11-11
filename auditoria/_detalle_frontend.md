@@ -185,7 +185,7 @@ Un `TypeError` (hacer `res.json()` sobre HTML, variable indefinida) llega aquí 
 - **Arreglo:** decidir por convención — o el API vive solo bajo `/api/v1/...` (que ya existe y está reescrito) y la SPA se queda con las rutas limpias, o el guard añade las formas sin barra a `API_PREFIXES`. Lo que no vale es dejarlo como está: hoy el mismo síntoma tiene dos causas y una no está en el fichero de configuración.
 
 
-### CF-43 · CRÍTICO · `/app/dashboard-pro` cae hoy al `ErrorBoundary` — el crasher de `LiveBar`/`UpcomingPanel` **no** es latente
+### CF-43 · CRÍTICO · ✅ **ARREGLADO en `dc50baf` (pendiente de desplegar)** · `/app/dashboard-pro` cae hoy al `ErrorBoundary` — el crasher de `LiveBar`/`UpcomingPanel` **no** es latente
 - **Cadena completa, tres eslabones verificados:**
   1. `client/src/hooks/useDiscover.js:7` — el estado inicial **ya es poblado**: `useState({ live: LIVE_SEED, upcoming: UPCOMING_SEED, finished: FINISHED_SEED })`. `LIVE_SEED` (`client/src/data/chessSources.js:49`) empieza con el objeto `feat-olympiad-2026-open`. No hay ningún momento con `items = []`.
   2. `client/src/pages/DashboardPro.jsx:32,118-119` — pasa ese estado directo a `<LiveBar items={live}>` y `<UpcomingPanel items={upcoming}>`.
@@ -196,6 +196,7 @@ Un `TypeError` (hacer `res.json()` sobre HTML, variable indefinida) llega aquí 
 - **Lo que NO hice:** no lo reproduje en un navegador autenticado contra producción (hace falta una sesión real). La cadena es determinista por lectura de código + bundle, pero si alguien la ve funcionar, que lo confirme; y si el `ErrorBoundary` está mostrando otra cosa que la caída, eso también interesa.
 - **Contradicción que arregla:** esta auditoría decía en CF-07 que los ocho crashers eran "latentes, solo se activan con datos reales", y en CF-34 que "sin torneos no se ve nada". Para seis es cierto; **para estos dos es falso**, y eran los únicos que no dependían de la BD. También es la razón por la que el plan no puede esperar a P0-b para abrir P3.
 - **Arreglo:** renombrar a `(tr)` en `LiveBar.jsx:20` y `UpcomingPanel.jsx:20` (6 líneas en total) — y como el arreglo de CF-07 entero es el mismo mechanical pass, hacerlo en el mismo commit. **No** hace falta sembrar torneos ni decidir P0-b.
+- **Estado (2026-11-11):** echo en `dc50baf`. Los dos `.map` pasan a `(tr)` y todas las llamadas reales a `t(...)` quedan intactas; `npm run build` compila y ningún `map((t)` sobrevive en `components/Discover/`. Quedan los otros seis renombrados de CF-07 (latentes). **No desplegado:** la verificación en producción sigue pendiente, y con ella el criterio de aceptación 1 de P3.
 
 ### CF-34 · ALTO · el catálogo público está vacío (y la base de datos, en cambio, está VIVA)
 - `GET /public/organizers` → `[]`, `GET /public/stats` → `{"byFederation":[],"bySystem":[]}`, `GET /public/tournaments` → `{"tournaments":[],"total":"0"}`, `GET /public/federations` → `[]`. La consulta (`api/_src/routes/public.js:306-317`) deriva organizadores de `users` × `tournaments.created_by`, así que **sin torneos no hay directorio**.
@@ -303,7 +304,7 @@ Comandos: `curl -sI`/`curl -s` contra ambos hosts, `nslookup` en 3 resolvers, y 
 - **CF-40 · BAJO** — mezclado, y hay que separarlo por host: la **colisión `/newsletter`** (`GET`→200 HTML, `HEAD`→401 JSON) y el **título del index sin modificador de marca** son del canónico y siguen vivos; el **cold start de 5,85 s** y el **HSTS sin `preload`** son de www (ver la Corrección 2 de CF-41, medida el 2026-11-11: aquí `/health` responde en 0,36 s tras 45 s de reposo).
 - **CF-41 · BAJO** — el cron de calentamiento de Vercel no calienta nada: pide HTML en lugar de ejecutar la función (desarrollado en §3, con las correcciones que esto implica sobre CF-40).
 - **CF-42 · MEDIO** — "200 con HTML" tiene **dos** causas distinguibles por `x-vercel-cache`: `HIT` = catch-all estático de Vercel (faltan rewrites), `MISS` = la función corrió y su guard de SPA sirvió `index.html` (rutas API sin barra final fuera de `API_PREFIXES`). Desarrollado en §3.
-- **CF-43 · CRÍTICO** — `/app/dashboard-pro` cae **hoy**, sin datos y sin decidir nada: `useDiscover.js:7` arranca con el seed poblado, `LiveBar.jsx:20` / `UpcomingPanel.jsx:20` ensombrecen la `t` de i18n sobre una lista que nunca está vacía, y la ruta está en el menú lateral (`Layout.jsx:52`). Es la verificación en producción que invalida el "todos los crashers son latentes" de CF-07. Desarrollado en §3.
+- **CF-43 · CRÍTICO · ✅ arreglado en `dc50baf`, pendiente de desplegar** — `/app/dashboard-pro` cae **hoy**, sin datos y sin decidir nada: `useDiscover.js:7` arranca con el seed poblado, `LiveBar.jsx:20` / `UpcomingPanel.jsx:20` ensombrecen la `t` de i18n sobre una lista que nunca está vacía, y la ruta está en el menú lateral (`Layout.jsx:52`). Es la verificación en producción que invalida el "todos los crashers son latentes" de CF-07. Desarrollado en §3.
 
 **No pudimos verificar:**
 - `vercel whoami/ls/inspect` fallan en esta máquina (`fetch failed` / npm dist-tags); la topología se inferó por DNS + ETags + bundles. **No confirmado** en qué proyecto Vercel vive www ni sus variables de entorno.
