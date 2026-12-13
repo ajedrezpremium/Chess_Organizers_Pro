@@ -6,7 +6,7 @@ export default {
     noResults: 'Aucun tournoi ne correspond', noActive: 'Aucun tournoi public actif',
     info: 'Infos', players: 'Joueurs', rounds: 'Rondes', standings: 'Classement', register: "S'inscrire",
     system: 'Système', federation: 'Fédération', city: 'Ville', startDate: 'Date début', roundsCount: '{n} rondes',
-    timeControl: 'Temps', status: 'Statut', playerCount: '{n} joueurs',
+    timeControl: 'Temps', status: 'Statut', playerCount: '{n} joueurs', playerCount_one: '{n} joueur', roundsCount_one: '{n} ronde',
     notFound: 'Tournoi introuvable', live: 'En direct', finished: 'Terminé',
     roundX: 'Ronde {n} en cours', liveResults: 'Résultats mis à jour en direct',
     round: 'Ronde', created: 'Créé', description: 'Description', search: 'Rechercher',

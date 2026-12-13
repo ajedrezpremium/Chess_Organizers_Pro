@@ -5,7 +5,10 @@ import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import Layout from './components/Layout.jsx';
-import ChatBot from './components/ChatBot.jsx';
+import SWUpdatePrompt from './components/SWUpdatePrompt.jsx';
+
+// El chatbot no se necesita para pintar la portada: fuera del chunk crítico.
+const ChatBot = lazy(() => import('./components/ChatBot.jsx'));
 
 // Wraps React.lazy so a stale deploy (old index-*.js referencing a deleted
 // hashed chunk like Register-*.js) triggers a single hard reload to fetch the
@@ -151,7 +154,10 @@ function App() {
               </Route>
             </Routes>
           </Suspense>
-          <ChatBot />
+          <Suspense fallback={null}>
+            <ChatBot />
+          </Suspense>
+          <SWUpdatePrompt />
         </ToastProvider>
       </AuthProvider>
     </ErrorBoundary>

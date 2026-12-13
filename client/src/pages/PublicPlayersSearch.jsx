@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import { api } from '../api/client.js';
 import { useI18n } from '../i18n/context.jsx';
 import LangSwitcher from '../components/LangSwitcher.jsx';
@@ -35,6 +36,11 @@ export default function PublicPlayersSearch() {
 
   return (
     <div className="min-h-screen bg-gray-950 text-gray-100">
+      <Helmet>
+        <title>Buscador de jugadores — Chess Organizers Pro</title>
+        <meta name="description" content="Busca jugadores de ajedrez por nombre, ID FIDE o federación y consulta su historial de torneos." />
+        <link rel="canonical" href="https://chess-organizers-pro.vercel.app/public/players" />
+      </Helmet>
       <header className="border-b border-gray-800 bg-gray-900/80 backdrop-blur-sm">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
           <Link to="/public" className="flex items-center gap-2 hover:opacity-80 transition">
@@ -43,13 +49,13 @@ export default function PublicPlayersSearch() {
           </Link>
           <div className="flex items-center gap-4 text-xs">
             <LangSwitcher />
-            <Link to="/public" className="text-gray-500 hover:text-gray-300 transition">{t('nav.tournaments')}</Link>
+            <Link to="/public" className="text-gray-400 hover:text-gray-300 transition">{t('nav.tournaments')}</Link>
             <span className="text-gray-300">{t('nav.players')}</span>
           </div>
         </div>
       </header>
 
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <main className="max-w-4xl mx-auto px-4 py-8" aria-label="Buscador de jugadores">
         <h1 className="text-3xl font-bold text-white mb-2">{t('player.searchTitle')}</h1>
         <p className="text-gray-400 mb-6">{t('player.searchSubtitle')}</p>
 
@@ -64,7 +70,7 @@ export default function PublicPlayersSearch() {
         </form>
 
         {searched && !loading && (
-          <div className="mb-4 text-sm text-gray-500">{t('player.results', { n: total })}</div>
+          <div className="mb-4 text-sm text-gray-400">{t('player.results', { n: total })}</div>
         )}
 
         {loading ? (
@@ -77,7 +83,7 @@ export default function PublicPlayersSearch() {
             ))}
           </div>
         ) : players.length === 0 && searched ? (
-          <div className="text-center py-16 text-gray-500">
+          <div className="text-center py-16 text-gray-400">
             <div className="text-6xl mb-4">🔍</div>
             <p>{t('player.noResults')}</p>
           </div>
@@ -92,21 +98,21 @@ export default function PublicPlayersSearch() {
                       {p.title && <span className="text-amber-400 mr-1">{p.title}</span>}
                       {p.name} {p.last_name}
                     </div>
-                    <div className="text-xs text-gray-500 mt-0.5 space-x-3">
+                    <div className="text-xs text-gray-400 mt-0.5 space-x-3">
                       {p.federation && <span>{p.federation}</span>}
                       {p.fide_id && <span>{t('player.fideId')}: {p.fide_id}</span>}
                     </div>
                   </div>
                   <div className="text-right">
                     {p.fide_rating > 0 && <div className="text-lg font-bold text-amber-400">{p.fide_rating}</div>}
-                    {p.fide_rating > 0 && <div className="text-xs text-gray-500">{t('player.rating')}</div>}
+                    {p.fide_rating > 0 && <div className="text-xs text-gray-400">{t('player.rating')}</div>}
                   </div>
                 </div>
               </Link>
             ))}
           </div>
         )}
-      </div>
+      </main>
 
       <footer className="border-t border-gray-800 py-6 mt-8">
         <div className="max-w-6xl mx-auto px-4 text-center text-xs text-gray-600">{t('app.footer')}</div>

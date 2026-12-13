@@ -16,11 +16,17 @@ export default function SWUpdatePrompt() {
   if (!show) return null;
 
   const handleUpdate = () => {
-    if (reg?.waiting) {
-      reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-    }
     setShow(false);
-    window.location.reload();
+    let done = false;
+    const reload = () => {
+      if (done) return;
+      done = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker?.addEventListener('controllerchange', reload, { once: true });
+    if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+    // Red de seguridad: si el navegador no emite controllerchange, recarga.
+    setTimeout(reload, 1500);
   };
 
   return (

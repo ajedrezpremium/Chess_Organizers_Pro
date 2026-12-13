@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+# Áreas privadas y de API: no aportan nada al índice.
+Disallow: /app
+Disallow: /arbiter
+Disallow: /login
+Disallow: /register
+Disallow: /api/
+
+Sitemap: https://chess-organizers-pro.vercel.app/sitemap.xml

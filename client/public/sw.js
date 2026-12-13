@@ -106,7 +106,14 @@ self.addEventListener('fetch', (e) => {
   // API requests. Las navegaciones quedan fuera aunque el path empiece por
   // un prefijo de API: `/public/players` es página, no endpoint.
   if (api && !isNavigation && e.request.method === 'GET') {
-    e.respondWith(networkFirst(e.request, api === 'auth' ? API_CACHE : API_CACHE));
+    // Solo se cachean lecturas públicas. Las respuestas autenticadas llevan
+    // inscritos y datos personales: en un portátil compartido, el siguiente
+    // usuario las leería desde la caché tras el logout.
+    if (api === 'public') {
+      e.respondWith(networkFirst(e.request, API_CACHE));
+    } else {
+      e.respondWith(fetch(e.request));
+    }
     return;
   }
 

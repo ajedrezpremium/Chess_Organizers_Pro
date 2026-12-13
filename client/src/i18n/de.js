@@ -6,7 +6,7 @@ export default {
     noResults: 'Keine Turniere gefunden', noActive: 'Keine aktiven öffentlichen Turniere',
     info: 'Info', players: 'Spieler', rounds: 'Runden', standings: 'Tabelle', register: 'Anmelden',
     system: 'System', federation: 'Verband', city: 'Stadt', startDate: 'Startdatum', roundsCount: '{n} Runden',
-    timeControl: 'Zeit', status: 'Status', playerCount: '{n} Spieler',
+    timeControl: 'Zeit', status: 'Status', playerCount: '{n} Spieler', roundsCount_one: '{n} Runde',
     notFound: 'Turnier nicht gefunden', live: 'Live', finished: 'Beendet',
     roundX: 'Runde {n} läuft', liveResults: 'Ergebnisse werden live aktualisiert',
     round: 'Runde', created: 'Erstellt', description: 'Beschreibung', search: 'Suchen',

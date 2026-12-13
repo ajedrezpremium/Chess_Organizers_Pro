@@ -114,11 +114,30 @@ export default function PublicTournament() {
     <Helmet>
       <title>{`${tournament.name} — Chess Organizers Pro`}</title>
       <meta name="description" content={`${tournament.name} — ${tournament.city || ''} ${tournament.federation || ''} | Sistema: ${tournament.system} | ${tournament.n_rounds} rondas`} />
+      <link rel="canonical" href={`https://chess-organizers-pro.vercel.app/public/tournament/${tournament.id}`} />
       <meta property="og:title" content={`${tournament.name} — Chess Organizers Pro`} />
       <meta property="og:description" content={`Torneo de ajedrez: ${tournament.city || ''} ${tournament.federation || ''} | ${tournament.system} | ${tournament.n_rounds} rondas`} />
       <meta property="og:type" content="website" />
       <meta property="og:url" content={`https://chess-organizers-pro.vercel.app/public/tournament/${tournament.id}`} />
-      {logoUrl && <meta property="og:image" content={logoUrl} />}
+      <meta property="og:image" content={logoUrl || 'https://chess-organizers-pro.vercel.app/og-image.png'} />
+      <meta name="twitter:card" content="summary_large_image" />
+      <script type="application/ld+json">{JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'SportsEvent',
+        name: tournament.name,
+        startDate: tournament.start_date || undefined,
+        endDate: tournament.end_date || undefined,
+        eventStatus: 'https://schema.org/EventScheduled',
+        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+        url: `https://chess-organizers-pro.vercel.app/public/tournament/${tournament.id}`,
+        image: logoUrl || 'https://chess-organizers-pro.vercel.app/og-image.png',
+        location: {
+          '@type': 'Place',
+          name: tournament.city || tournament.federation || 'Sede del torneo',
+          address: { '@type': 'PostalAddress', addressLocality: tournament.city || '', addressCountry: tournament.federation || '' },
+        },
+        organizer: { '@type': 'Organization', name: 'Chess Organizers Pro' },
+      })}</script>
     </Helmet>
     <div className="min-h-screen text-gray-100" style={{ background: sc }}>
       <style>{`
@@ -167,7 +186,7 @@ export default function PublicTournament() {
               className="pub-btn text-black text-xs font-semibold px-3 py-1.5 rounded-lg transition">
               + {t('tournament.register')}
             </Link>
-            <span className="text-xs text-gray-500 hidden sm:inline">
+            <span className="text-xs text-gray-400 hidden sm:inline">
               {t('tournament.playerCountShort', { n: players.length })} &middot; {closedRoundsCount}/{tournament.n_rounds} {t('tournament.round').charAt(0)}
             </span>
           </div>
@@ -182,7 +201,7 @@ export default function PublicTournament() {
         </div>
       )}
 
-      <div className="max-w-6xl mx-auto px-4 py-6">
+      <main className="max-w-6xl mx-auto px-4 py-6" aria-label={tournament.name}>
         <div className="mb-6">
           <div className="flex items-center gap-3 mb-1">
             {logoUrl && <img src={logoUrl} alt="" className="w-10 h-10 object-contain rounded" />}
@@ -190,7 +209,7 @@ export default function PublicTournament() {
             <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${tournament.status === 'active' ? 'bg-green-900 text-green-300' : 'bg-blue-900 text-blue-300'}`}>{tournament.status === 'active' ? t('tournament.live') : t('tournament.finished')}</span>
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-400">
-            <span>{tournament.system}</span>
+            <span>{t(`tournament.systems.${tournament.system}`)}</span>
             <span>{t('tournament.roundsCount', { n: tournament.n_rounds })}</span>
             {tournament.federation && <span>{tournament.federation}</span>}
             {tournament.city && <span>{tournament.city}</span>}
@@ -247,7 +266,7 @@ export default function PublicTournament() {
             { key: 'info', label: t('tournament.info') },
           ].map((tabItem) => (
             <button key={tabItem.key} onClick={() => setTab(tabItem.key)}
-              className={`whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 transition ${tab === tabItem.key ? 'pub-tab-active' : 'border-transparent text-gray-500 hover:text-gray-300'}`}>{tabItem.label}</button>
+              className={`whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 transition ${tab === tabItem.key ? 'pub-tab-active' : 'border-transparent text-gray-400 hover:text-gray-300'}`}>{tabItem.label}</button>
           ))}
         </div>
 
@@ -259,7 +278,7 @@ export default function PublicTournament() {
         {tab === 'h2h' && <PublicHeadToHead tournamentId={id} players={players} pc={pc} />}
         {tab === 'info' && <PublicInfo tournament={tournament} />}
         {tab === 'docs' && <PublicDocs tournament={tournament} pc={pc} />}
-      </div>
+      </main>
 
       <footer className="border-t border-gray-800 py-6 mt-8">
         <div className="max-w-6xl mx-auto px-4 text-center text-xs text-gray-600">
@@ -283,13 +302,13 @@ function PublicStandings({ standings, tournament, onFilter }) {
   }, [catFilter]);
 
   if (!standings) return (
-    <div className="text-center py-12 text-gray-500">
+    <div className="text-center py-12 text-gray-400">
       <p>{t('tournament.loadingStandings')}</p>
     </div>
   );
 
   if (standings.standings.length === 0) return (
-    <div className="text-center py-12 text-gray-500">
+    <div className="text-center py-12 text-gray-400">
       <p>{t('tournament.noStandings')}</p>
     </div>
   );
@@ -328,19 +347,19 @@ function PublicStandings({ standings, tournament, onFilter }) {
               const rc = s.ratingChange ?? 0;
               return (
                 <tr key={s.id} className={`hover:bg-gray-800/50 pub-bg`}>
-                  <td className={`px-4 py-3 font-bold ${s.position <= 3 ? 'pub-accent' : 'text-gray-500'}`}>
+                  <td className={`px-4 py-3 font-bold ${s.position <= 3 ? 'pub-accent' : 'text-gray-400'}`}>
                     {medal || s.position}
                   </td>
                   <td className="px-4 py-3">
                     <span className="font-medium text-white">{s.name} {s.lastName}</span>
                     {s.title && <span className="pub-accent text-xs ml-1 font-bold">{s.title}</span>}
                   </td>
-                  {cats.length > 0 && <td className="px-4 py-3 text-xs text-gray-500">{s.category || '-'}</td>}
+                  {cats.length > 0 && <td className="px-4 py-3 text-xs text-gray-400">{s.category || '-'}</td>}
                   <td className="px-4 py-3 text-center text-gray-400">{s.fideRating || '-'}</td>
-                  <td className={`px-4 py-3 text-center font-mono text-sm font-medium ${rc > 0 ? 'text-green-400' : rc < 0 ? 'text-red-400' : 'text-gray-500'}`}>{rc > 0 ? '+' : ''}{rc}</td>
+                  <td className={`px-4 py-3 text-center font-mono text-sm font-medium ${rc > 0 ? 'text-green-400' : rc < 0 ? 'text-red-400' : 'text-gray-400'}`}>{rc > 0 ? '+' : ''}{rc}</td>
                   <td className="px-4 py-3 text-center font-bold text-lg text-white">{s.points}</td>
                   {s.tiebreakValues?.map((tv, i) => (
-                    <td key={i} className="px-3 py-3 text-center font-mono text-gray-500 text-xs hidden sm:table-cell">
+                    <td key={i} className="px-3 py-3 text-center font-mono text-gray-400 text-xs hidden sm:table-cell">
                       {typeof tv === 'number' ? tv.toFixed(2) : tv}
                     </td>
                   ))}
@@ -351,7 +370,7 @@ function PublicStandings({ standings, tournament, onFilter }) {
         </table>
       </div>
       {standings.standings.length === 0 && (
-        <div className="text-center py-8 text-gray-500">
+        <div className="text-center py-8 text-gray-400">
           <p>{t('tournament.noStandings')}</p>
         </div>
       )}
@@ -380,12 +399,12 @@ function PublicPlayers({ players }) {
           <tbody className="divide-y divide-gray-800">
             {players.map((p, i) => (
               <tr key={i} className="hover:bg-gray-800/50">
-                <td className="px-4 py-3 text-gray-500">{p.seed_rank}</td>
+                <td className="px-4 py-3 text-gray-400">{p.seed_rank}</td>
                 <td className="px-4 py-3 font-medium text-white">{p.name} {p.last_name}</td>
                 <td className="px-4 py-3 text-gray-400">{p.title || '-'}</td>
                 <td className="px-4 py-3 text-center text-gray-400">{p.fide_rating || '-'}</td>
                 <td className="px-4 py-3 text-center text-gray-400">{p.federation || '-'}</td>
-                <td className="px-4 py-3 text-center text-xs text-gray-500">{p.category || '-'}</td>
+                <td className="px-4 py-3 text-center text-xs text-gray-400">{p.category || '-'}</td>
                 <td className="px-4 py-3 text-center font-mono font-bold text-white">{p.current_points}</td>
               </tr>
             ))}
@@ -401,7 +420,7 @@ function PublicRounds({ rounds }) {
   const [openRound, setOpenRound] = useState(rounds.length > 0 ? rounds.length - 1 : null);
 
   if (rounds.length === 0) return (
-    <div className="text-center py-12 text-gray-500">
+    <div className="text-center py-12 text-gray-400">
       <p>{t('tournament.noRounds')}</p>
     </div>
   );
@@ -415,35 +434,35 @@ function PublicRounds({ rounds }) {
             <div className="flex items-center gap-3">
               <span className="font-semibold text-white">{t('tournament.round')} {round.round_number}</span>
               {round.scheduled_at && (
-                <span className="text-[10px] text-gray-500 hidden sm:inline">
+                <span className="text-[10px] text-gray-400 hidden sm:inline">
                   {new Date(round.scheduled_at).toLocaleDateString('es', { day: 'numeric', month: 'short' })}
                   {round.duration > 0 && ` · ${Math.floor(round.duration / 60)}h${round.duration % 60 > 0 ? round.duration % 60 + 'm' : ''}`}
                 </span>
               )}
               <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${round.status === 'closed' ? 'bg-blue-900 text-blue-300' : 'bg-yellow-900 text-yellow-300'}`}>{round.status}</span>
             </div>
-            <svg className={`w-4 h-4 text-gray-500 transition ${openRound === idx ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className={`w-4 h-4 text-gray-400 transition ${openRound === idx ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
             </svg>
           </button>
           {openRound === idx && (
             <div className="border-t border-gray-800 px-4 py-3">
               {(!round.pairings || round.pairings.length === 0) ? (
-                <p className="text-sm text-gray-500 text-center py-4">{t('pairings.noPairings')}</p>
+                <p className="text-sm text-gray-400 text-center py-4">{t('pairings.noPairings')}</p>
               ) : (
                 <div className="table-wrap">
                   <table className="w-full text-sm">
-                    <thead className="text-gray-500">
+                    <thead className="text-gray-400">
                       <tr><th className="text-left px-2 py-1 font-medium">{t('pairings.board')}</th><th className="text-left px-2 py-1 font-medium">{t('pairings.white')}</th><th className="text-center px-2 py-1 font-medium">{t('pairings.result')}</th><th className="text-left px-2 py-1 font-medium">{t('pairings.black')}</th></tr>
                     </thead>
                     <tbody className="divide-y divide-gray-800">
                       {round.pairings.map((p) => (
                         <tr key={p.id} className="hover:bg-gray-800/30">
-                          <td className="px-2 py-2 text-gray-500">{p.board}</td>
-                          <td className="px-2 py-2 font-medium text-white whitespace-nowrap">{p.white_name}{p.white_last ? ` ${p.white_last}` : ''} {p.white_rating ? <span className="text-gray-500 font-normal">({p.white_rating})</span> : ''}</td>
+                          <td className="px-2 py-2 text-gray-400">{p.board}</td>
+                          <td className="px-2 py-2 font-medium text-white whitespace-nowrap">{p.white_name}{p.white_last ? ` ${p.white_last}` : ''} {p.white_rating ? <span className="text-gray-400 font-normal">({p.white_rating})</span> : ''}</td>
                           <td className={`px-2 py-2 text-center font-mono font-bold ${p.result === '1' ? 'text-green-400' : p.result === '0' ? 'text-red-400' : p.result === '=' ? 'text-amber-400' : 'text-gray-600'}`}>{p.result}</td>
                           <td className="px-2 py-2 whitespace-nowrap">
-                            {p.is_bye ? <span className="text-gray-600 italic">{t('arbiter.bye')}</span> : <span className="font-medium text-white">{p.black_name}{p.black_last ? ` ${p.black_last}` : ''} {p.black_rating ? <span className="text-gray-500 font-normal">({p.black_rating})</span> : ''}</span>}
+                            {p.is_bye ? <span className="text-gray-600 italic">{t('arbiter.bye')}</span> : <span className="font-medium text-white">{p.black_name}{p.black_last ? ` ${p.black_last}` : ''} {p.black_rating ? <span className="text-gray-400 font-normal">({p.black_rating})</span> : ''}</span>}
                           </td>
                         </tr>
                       ))}
@@ -478,7 +497,7 @@ function PublicInfo({ tournament }) {
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           {[
-            [t('tournament.system'), tournament.system],
+            [t('tournament.system'), t(`tournament.systems.${tournament.system}`)],
             [t('tournament.rounds'), tournament.n_rounds],
             [t('tournament.federation'), tournament.federation || '-'],
             [t('tournament.city'), tournament.city || '-'],
@@ -488,13 +507,13 @@ function PublicInfo({ tournament }) {
             [t('tournament.created'), tournament.created_at?.slice(0, 10)],
           ].map(([label, value]) => (
             <div key={label}>
-              <dt className="text-gray-500">{label}</dt>
+              <dt className="text-gray-400">{label}</dt>
               <dd className="font-medium text-white capitalize">{value}</dd>
             </div>
           ))}
           {tournament.description && (
             <div className="sm:col-span-2">
-              <dt className="text-gray-500">{t('tournament.description')}</dt>
+              <dt className="text-gray-400">{t('tournament.description')}</dt>
               <dd className="font-medium text-white">{tournament.description}</dd>
             </div>
           )}
@@ -514,7 +533,7 @@ function PublicInfo({ tournament }) {
                 <span className="text-xl shrink-0">{link.icon}</span>
                 <div className="flex-1 min-w-0">
                   <p className={`text-sm font-medium ${link.color} group-hover:underline truncate`}>{link.label}</p>
-                  <p className="text-xs text-gray-500 truncate">{link.url}</p>
+                  <p className="text-xs text-gray-400 truncate">{link.url}</p>
                 </div>
                 <svg className="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
               </a>
@@ -540,7 +559,7 @@ function PublicBoardWall({ tournamentId, rounds, pc }) {
   }, [rounds, roundIdx]);
 
   if (rounds.length === 0) return (
-    <div className="text-center py-12 text-gray-500">
+    <div className="text-center py-12 text-gray-400">
       <p className="text-4xl mb-3">🏗️</p>
       <p>{t('tournament.noRounds')}</p>
     </div>
@@ -589,11 +608,11 @@ function PublicBoardWall({ tournamentId, rounds, pc }) {
           <option value="0">{t('pairings.blackWins')}</option>
           <option value="=">{t('pairings.draw')}</option>
         </select>
-        <span className="text-xs text-gray-500 self-center">{t('pairings.boards', { n: filtered.length })}</span>
+        <span className="text-xs text-gray-400 self-center">{t('pairings.boards', { n: filtered.length })}</span>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="text-center py-12 text-gray-500">
+        <div className="text-center py-12 text-gray-400">
           <p>{t('pairings.noBoards')}</p>
         </div>
       ) : (
@@ -601,7 +620,7 @@ function PublicBoardWall({ tournamentId, rounds, pc }) {
           {filtered.map((p) => (
             <div key={p.id} className="bg-gray-900 border border-gray-800 rounded-xl p-4 hover:border-gray-700 transition">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">{t('pairings.board')} {p.board}</span>
+                <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wider">{t('pairings.board')} {p.board}</span>
                 {isOpen && p.result === '-' && (
                   <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: pc }} />
                 )}
@@ -610,10 +629,10 @@ function PublicBoardWall({ tournamentId, rounds, pc }) {
                 <div className="flex items-center gap-2">
                   <span className="w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0" style={{ background: `${pc}25`, color: pc }}>{t('pairings.white').charAt(0)}</span>
                   <span className="font-medium text-sm text-white truncate">{p.white_name}{p.white_last ? ` ${p.white_last}` : ''}</span>
-                  {p.white_rating > 0 && <span className="text-[10px] text-gray-500 ml-auto">({p.white_rating})</span>}
+                  {p.white_rating > 0 && <span className="text-[10px] text-gray-400 ml-auto">({p.white_rating})</span>}
                 </div>
                 <div className="flex items-center justify-center py-1">
-                  <span className={`font-mono font-bold text-base px-3 py-1 rounded ${p.result === '1' ? 'bg-green-900 text-green-300' : p.result === '0' ? 'bg-red-900 text-red-300' : p.result === '=' ? 'bg-amber-900 text-amber-300' : 'text-gray-500 bg-gray-800'}`}>
+                  <span className={`font-mono font-bold text-base px-3 py-1 rounded ${p.result === '1' ? 'bg-green-900 text-green-300' : p.result === '0' ? 'bg-red-900 text-red-300' : p.result === '=' ? 'bg-amber-900 text-amber-300' : 'text-gray-400 bg-gray-800'}`}>
                     {p.result === '1' ? '1-0' : p.result === '0' ? '0-1' : p.result === '=' ? '½-½' : p.result === '-' ? 'vs' : p.result}
                   </span>
                 </div>
@@ -621,7 +640,7 @@ function PublicBoardWall({ tournamentId, rounds, pc }) {
                   <div className="flex items-center gap-2">
                     <span className="w-5 h-5 rounded-full bg-gray-700 text-gray-300 text-[10px] font-bold flex items-center justify-center shrink-0">{t('pairings.black').charAt(0)}</span>
                     <span className="font-medium text-sm text-white truncate">{p.black_name}{p.black_last ? ` ${p.black_last}` : ''}</span>
-                    {p.black_rating > 0 && <span className="text-[10px] text-gray-500 ml-auto">({p.black_rating})</span>}
+                    {p.black_rating > 0 && <span className="text-[10px] text-gray-400 ml-auto">({p.black_rating})</span>}
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 text-gray-600 italic text-sm">
@@ -650,8 +669,8 @@ function PublicCrosstab({ tournamentId, players, pc }) {
 
   useEffect(() => { load(); }, [tournamentId]);
 
-  if (loading) return <div className="text-center py-12 text-gray-500 animate-pulse">{t('tv.loadingCrosstab')}</div>;
-  if (!data) return <div className="text-center py-12 text-gray-500">{t('tv.noData')}</div>;
+  if (loading) return <div className="text-center py-12 text-gray-400 animate-pulse">{t('tv.loadingCrosstab')}</div>;
+  if (!data) return <div className="text-center py-12 text-gray-400">{t('tv.noData')}</div>;
 
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
@@ -670,11 +689,11 @@ function PublicCrosstab({ tournamentId, players, pc }) {
           <tbody className="divide-y divide-gray-800">
             {data.players.map((p, i) => (
               <tr key={p.id} className={`${i % 2 === 0 ? 'bg-gray-900' : 'bg-gray-800/20'} hover:bg-gray-800/50 transition-colors`}>
-                <td className="px-2 py-1.5 text-gray-500 font-bold">{i + 1}</td>
+                <td className="px-2 py-1.5 text-gray-400 font-bold">{i + 1}</td>
                 <td className="px-2 py-1.5">
                   <span className="font-medium text-white">{p.name} {p.lastName}</span>
                   {p.title && <span className="pub-accent text-xs ml-1 font-bold">{p.title}</span>}
-                  {p.rating > 0 && <span className="text-gray-500 text-xs ml-1">({p.rating})</span>}
+                  {p.rating > 0 && <span className="text-gray-400 text-xs ml-1">({p.rating})</span>}
                 </td>
                 <td className="px-2 py-1.5 text-center font-bold font-mono text-white">{p.points.toFixed(1)}</td>
                 {p.rounds.map((r, ri) => (
@@ -682,7 +701,7 @@ function PublicCrosstab({ tournamentId, players, pc }) {
                     {r.isBye ? 'B' : r.opponent ? (
                       <span className="flex items-center justify-center gap-0.5">
                         <span>{r.result}</span>
-                        <span className={`text-[10px] font-bold ${r.color === 'W' ? 'pub-accent' : 'text-gray-500'}`}>{r.color}</span>
+                        <span className={`text-[10px] font-bold ${r.color === 'W' ? 'pub-accent' : 'text-gray-400'}`}>{r.color}</span>
                       </span>
                     ) : '-'}
                   </td>
@@ -717,7 +736,7 @@ function PublicHeadToHead({ tournamentId, players, pc }) {
         <h3 className="text-sm font-semibold text-white mb-3">{t('pairings.selectPlayers')}</h3>
         <div className="flex flex-wrap gap-3 items-end">
           <div>
-            <label className="text-[10px] text-gray-500 block mb-1">{t('player.player1')}</label>
+            <label className="text-[10px] text-gray-400 block mb-1">{t('player.player1')}</label>
             <select value={p1} onChange={(e) => { setP1(e.target.value); setH2h(null); }}
               className="border border-gray-700 bg-gray-800 rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-amber-500 min-w-[180px]">
               <option value="">{t('common.select')}</option>
@@ -727,7 +746,7 @@ function PublicHeadToHead({ tournamentId, players, pc }) {
             </select>
           </div>
           <div>
-            <label className="text-[10px] text-gray-500 block mb-1">{t('player.player2')}</label>
+            <label className="text-[10px] text-gray-400 block mb-1">{t('player.player2')}</label>
             <select value={p2} onChange={(e) => { setP2(e.target.value); setH2h(null); }}
               className="border border-gray-700 bg-gray-800 rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-amber-500 min-w-[180px]">
               <option value="">{t('common.select')}</option>
@@ -741,12 +760,12 @@ function PublicHeadToHead({ tournamentId, players, pc }) {
         </div>
       </div>
 
-      {loading && <div className="text-center py-8 text-gray-500 animate-pulse">{t('tournament.searchingEncounters')}</div>}
+      {loading && <div className="text-center py-8 text-gray-400 animate-pulse">{t('tournament.searchingEncounters')}</div>}
 
       {h2h && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           {h2h.encounters.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">
+            <div className="text-center py-12 text-gray-400">
               <p className="text-lg mb-1">♟</p>
               <p>{t('tournament.noDirectEncounters')}</p>
             </div>
@@ -756,11 +775,11 @@ function PublicHeadToHead({ tournamentId, players, pc }) {
                 <span className="text-sm font-medium text-white">
                   {h2h.player1.name} {h2h.player1.last_name} vs {h2h.player2.name} {h2h.player2.last_name}
                 </span>
-                <span className="text-xs text-gray-500 ml-3">{t('tournament.encounters', { n: h2h.encounters.length })}</span>
+                <span className="text-xs text-gray-400 ml-3">{t('tournament.encounters', { n: h2h.encounters.length })}</span>
               </div>
               <div className="table-wrap">
                 <table className="w-full text-sm">
-                  <thead className="text-gray-500">
+                  <thead className="text-gray-400">
                     <tr>
                       <th className="text-left px-4 py-2 font-medium">{t('tournament.round')}</th>
                       <th className="text-left px-4 py-2 font-medium">{t('tournament.board')}</th>
@@ -774,7 +793,7 @@ function PublicHeadToHead({ tournamentId, players, pc }) {
                         <td className="px-4 py-3 text-white font-medium">{t('tournament.round')} {e.round}</td>
                         <td className="px-4 py-3 text-gray-400">{t('tournament.board')} {e.board}</td>
                         <td className={`px-4 py-3 text-center font-mono font-bold text-lg ${e.result === '1' ? 'text-green-400' : e.result === '0' ? 'text-red-400' : e.result === '=' ? 'text-amber-400' : 'text-gray-600'}`}>{e.result === '-' ? 'vs' : e.result}</td>
-                        <td className={`px-4 py-3 text-center font-bold ${e.p1Color === 'W' ? 'pub-accent' : 'text-gray-500'}`}>{e.p1Color === 'W' ? t('pairings.colorWhite') : t('pairings.colorBlack')}</td>
+                        <td className={`px-4 py-3 text-center font-bold ${e.p1Color === 'W' ? 'pub-accent' : 'text-gray-400'}`}>{e.p1Color === 'W' ? t('pairings.colorWhite') : t('pairings.colorBlack')}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -801,9 +820,9 @@ function PublicDocs({ tournament, pc }) {
           <span className="text-2xl shrink-0">📄</span>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-white group-hover:underline truncate">{doc.name || 'Documento'}</p>
-            <p className="text-xs text-gray-500 truncate">{doc.url}</p>
+            <p className="text-xs text-gray-400 truncate">{doc.url}</p>
           </div>
-          <svg className="w-5 h-5 text-gray-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-5 h-5 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
         </a>

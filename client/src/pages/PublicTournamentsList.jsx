@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import { api } from '../api/client.js';
 import { useI18n } from '../i18n/context.jsx';
 import LangSwitcher from '../components/LangSwitcher.jsx';
@@ -7,7 +8,12 @@ import LangSwitcher from '../components/LangSwitcher.jsx';
 const SYS_LABELS = { dutch: 'Suizo Holandés', roundrobin: 'Round Robin', burstein: 'Burstein', dubov: 'Dubov' };
 
 export default function PublicTournamentsList() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const fmtDate = (d) => {
+    if (!d) return '';
+    const dt = new Date(`${d}T00:00:00`);
+    return Number.isNaN(dt.getTime()) ? d : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(dt);
+  };
   const [tournaments, setTournaments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [federations, setFederations] = useState([]);
@@ -43,6 +49,14 @@ export default function PublicTournamentsList() {
 
   return (
     <div className="min-h-screen bg-gray-950 text-gray-100">
+      <Helmet>
+        <title>Torneos de ajedrez en vivo — Chess Organizers Pro</title>
+        <meta name="description" content="Directorio de torneos de ajedrez con clasificaciones en vivo, resultados por ronda, emparejamientos y fichas de jugador." />
+        <link rel="canonical" href="https://chess-organizers-pro.vercel.app/public" />
+        <meta property="og:title" content="Torneos de ajedrez en vivo — Chess Organizers Pro" />
+        <meta property="og:description" content="Clasificaciones y resultados de torneos de ajedrez, actualizados en directo." />
+        <meta property="og:url" content="https://chess-organizers-pro.vercel.app/public" />
+      </Helmet>
       <header className="border-b border-gray-800 bg-gray-900/80 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
           <Link to="/public" className="flex items-center gap-2 hover:opacity-80 transition">
@@ -52,13 +66,13 @@ export default function PublicTournamentsList() {
           <div className="flex items-center gap-4 text-xs">
             <LangSwitcher />
             <span className="text-gray-300">{t('nav.tournaments')}</span>
-            <Link to="/public/players" className="text-gray-500 hover:text-gray-300 transition">{t('nav.players')}</Link>
-            <Link to="/public/organizers" className="text-gray-500 hover:text-gray-300 transition">Organizadores</Link>
+            <Link to="/public/players" className="text-gray-400 hover:text-gray-200 transition">{t('nav.players')}</Link>
+            <Link to="/public/organizers" className="text-gray-400 hover:text-gray-200 transition">Organizadores</Link>
           </div>
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-4 py-8">
+      <main className="max-w-6xl mx-auto px-4 py-8" aria-label="Listado de torneos">
         {/* Global stats */}
         {globalStats && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
@@ -70,7 +84,7 @@ export default function PublicTournamentsList() {
             ].map((s) => (
               <div key={s.label} className="bg-gray-900 border border-gray-800 rounded-xl p-4 text-center">
                 <div className="text-2xl font-bold text-amber-500">{s.value}</div>
-                <div className="text-xs text-gray-500 mt-0.5">{s.label}</div>
+                <div className="text-xs text-gray-400 mt-0.5">{s.label}</div>
               </div>
             ))}
           </div>
@@ -124,7 +138,7 @@ export default function PublicTournamentsList() {
             ))}
           </div>
         ) : tournaments.length === 0 ? (
-          <div className="text-center py-16 text-gray-500">
+          <div className="text-center py-16 text-gray-400">
             <div className="text-6xl mb-4">♟</div>
             <p className="text-lg">{t('tournament.noResults')}</p>
           </div>
@@ -143,13 +157,13 @@ export default function PublicTournamentsList() {
                         tr.status === 'active' ? 'bg-green-900 text-green-300' : 'bg-blue-900 text-blue-300'
                       }`}>{tr.status === 'active' ? t('nav.live') : t('nav.finished')}</span>
                     </div>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-gray-500">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-gray-400">
                       <span>{SYS_LABELS[tr.system] || tr.system}</span>
                       <span>{t('tournament.roundsCount', { n: tr.n_rounds })}</span>
                       {tr.federation && <span>{tr.federation}</span>}
                       {tr.city && <span>{tr.city}</span>}
                       {tr.player_count > 0 && <span>{t('tournament.playerCount', { n: tr.player_count })}</span>}
-                      {tr.start_date && <span>{tr.start_date}</span>}
+                      {tr.start_date && <time dateTime={tr.start_date}>{fmtDate(tr.start_date)}</time>}
                     </div>
                   </div>
                 </div>
@@ -157,7 +171,7 @@ export default function PublicTournamentsList() {
             ))}
           </div>
         )}
-      </div>
+      </main>
 
       <footer className="border-t border-gray-800 py-6 mt-8">
         <div className="max-w-6xl mx-auto px-4 text-center text-xs text-gray-600">{t('app.footer')}</div>

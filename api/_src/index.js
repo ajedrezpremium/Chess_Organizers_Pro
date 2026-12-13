@@ -38,19 +38,66 @@ import newsletterRoutes from './routes/newsletter.js';
 const app = express();
 
 // ── Health check (PRIMERO de todo) ─────────────────────────────────
-app.get('/health', (req, res) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ status: 'ok', msg: 'no-db' })); });
-app.get('/health/readiness', (req, res) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ status: 'ready', msg: 'no-db' })); });
+// Un health que no consulta la BD no es un health: es un adorno. Se comprueba
+// la conexión de verdad y se devuelve el dato que importa (torneos visibles).
+async function dbHealth() {
+  const db = getDb();
+  await db.prepare('SELECT 1').get();
+  const row = await db.prepare("SELECT COUNT(*) AS c FROM tournaments WHERE status IN ('active','finished')").get();
+  return Number(row?.c || 0);
+}
+
+app.get('/health', async (req, res) => {
+  try {
+    const tournaments = await dbHealth();
+    res.json({ status: 'ok', db: 'connected', tournaments });
+  } catch (e) {
+    res.status(503).json({ status: 'error', db: 'error' });
+  }
+});
+app.get('/health/readiness', async (req, res) => {
+  try {
+    const tournaments = await dbHealth();
+    res.json({ status: 'ready', db: 'connected', tournaments });
+  } catch (e) {
+    res.status(503).json({ status: 'not-ready', db: 'error' });
+  }
+});
 app.get('/health/warm', async (req, res) => {
   try {
-    const { getDb } = await import('./db/supabase.js');
-    const db = getDb();
-    await db.prepare('SELECT 1').get();
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ status: 'warm', db: 'connected' }));
+    const tournaments = await dbHealth();
+    res.json({ status: 'warm', db: 'connected', tournaments });
   } catch (e) {
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ status: 'warm', db: 'error', error: e.message }));
+    res.status(503).json({ status: 'warm', db: 'error' });
   }
+});
+
+// ── sitemap.xml dinámico ───────────────────────────────────────────
+// Se genera desde la BD para que cada torneo público tenga su URL. Sin esto,
+// `/sitemap.xml` caía en el catch-all de la SPA y devolvía HTML.
+app.get('/sitemap.xml', async (req, res) => {
+  const configured = config.publicUrl && !config.publicUrl.includes('localhost') ? config.publicUrl : '';
+  const base = (configured || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+  const staticPaths = ['/', '/public', '/public/players', '/public/organizers', '/pricing', '/legal/terms', '/legal/privacy'];
+  let tournaments = [];
+  try {
+    const db = getDb();
+    tournaments = await db.prepare(
+      "SELECT id, updated_at FROM tournaments WHERE status IN ('active','finished') ORDER BY updated_at DESC LIMIT 5000"
+    ).all();
+  } catch (e) {
+    // Un sitemap sin torneos sigue siendo un sitemap válido.
+    console.error('sitemap: no se pudo leer torneos', e.message);
+  }
+  const urlNode = (loc, lastmod) => `  <url>\n    <loc>${base}${loc}</loc>${lastmod ? `\n    <lastmod>${String(lastmod).slice(0, 10)}</lastmod>` : ''}\n  </url>`;
+  const body = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...staticPaths.map((p) => urlNode(p)),
+    ...tournaments.map((t) => urlNode(`/public/tournament/${t.id}`, t.updated_at)),
+    '</urlset>',
+  ].join('\n');
+  res.type('application/xml').send(body);
 });
 
 // ── Production security ────────────────────────────────────────────
@@ -99,14 +146,15 @@ app.use('/scan', scanRoutes);
 app.use('/discover', discoverRoutes);
 app.use('/', groupRoutes);
 app.use('/incidents', incidentsRoutes);
-app.use('/newsletter', newsletterRoutes);
+// `/newsletter` es una página de la SPA; la API vive en `/api/newsletter`.
+app.use('/api/newsletter', newsletterRoutes);
 app.use('/public', publicRoutes);
 // Alias para el JSON que consume la propia SPA cuando su URL está ocupada por
 // una página (`/public/organizers`). Mismas rutas de solo lectura.
 app.use('/api/public', publicRoutes);
 
 // ── Static assets + SPA fallback ────────────────────────────────────
-const API_PREFIXES = ['/auth/', '/public/', '/api/public/', '/tournaments/', '/players/', '/fide/', '/stats/', '/health', '/pairings/', '/rounds/', '/membership/', '/validation/', '/stripe/', '/api/v1/', '/external/', '/webhooks/', '/api-keys/', '/import/', '/notifications/', '/leagues/', '/matches/', '/teams/', '/team_members/', '/groups/', '/incidents/', '/newsletter/', '/discover/', '/ai/'];
+const API_PREFIXES = ['/auth/', '/public/', '/api/', '/tournaments/', '/players/', '/fide/', '/stats/', '/health', '/pairings/', '/rounds/', '/membership/', '/validation/', '/stripe/', '/api/v1/', '/external/', '/webhooks/', '/api-keys/', '/import/', '/notifications/', '/leagues/', '/matches/', '/teams/', '/team_members/', '/groups/', '/incidents/', '/discover/', '/ai/', '/sitemap.xml'];
 app.use(express.static(config.clientDist));
 app.use((req, res, next) => {
   if (req.method === 'GET' && !API_PREFIXES.some((p) => req.path.startsWith(p))) {

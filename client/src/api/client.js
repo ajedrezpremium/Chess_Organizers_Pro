@@ -261,7 +261,7 @@ export const api = {
   },
 
   newsletter: {
-    subscribe: (email, locale) => request('POST', '/newsletter/subscribe', { email, locale }),
-    count: () => request('GET', '/newsletter/subscribers'),
+    subscribe: (email, locale) => request('POST', '/api/newsletter/subscribe', { email, locale }),
+    count: () => request('GET', '/api/newsletter/subscribers'),
   },
 };

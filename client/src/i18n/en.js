@@ -6,7 +6,7 @@ export default {
     noResults: 'No tournaments match these filters', noActive: 'No active public tournaments',
     info: 'Info', players: 'Players', rounds: 'Rounds', standings: 'Standings', register: 'Register',
     system: 'System', federation: 'Federation', city: 'City', startDate: 'Start date', roundsCount: '{n} rounds',
-    timeControl: 'Time', status: 'Status', playerCount: '{n} players',
+    timeControl: 'Time', status: 'Status', playerCount: '{n} players', playerCount_one: '{n} player', roundsCount_one: '{n} round',
     notFound: 'Tournament not found', live: 'Live', finished: 'Finished',
     roundX: 'Round {n} in progress', liveResults: 'Results updating live',
     round: 'Round', created: 'Created', description: 'Description', search: 'Search',

@@ -20,10 +20,10 @@ cp .env.example .env
 docker compose up -d --build
 
 # 4. Migrar BD (solo primera vez)
-docker compose exec app node server/src/db/schema.js
+docker compose exec app node api/_src/db/schema.js
 
 # 5. Sembrar datos demo (opcional)
-docker compose exec app node server/src/seed.js
+docker compose exec app node api/_src/seed.js
 
 # 6. Verificar
 curl http://localhost:4000/health
@@ -102,8 +102,8 @@ curl https://tudominio.com/health
 ### 5. Migración + Seed
 
 ```bash
-docker compose exec app node server/src/db/schema.js
-docker compose exec app node server/src/seed.js  # opcional
+docker compose exec app node api/_src/db/schema.js
+docker compose exec app node api/_src/seed.js  # opcional
 ```
 
 ## CI/CD (GitHub Actions)

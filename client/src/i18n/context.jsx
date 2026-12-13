@@ -45,9 +45,13 @@ export function I18nProvider({ children }) {
   const msgs = getMessages(locale);
 
   const t = useCallback((key, vars) => {
+    // Plurales: si llega `{ n }` y n === 1, se busca primero `clave_one`.
+    // Evita el «1 jugadores» sin meter una librería de plurales.
+    const pluralKey = vars && vars.n === 1 ? `${key}_one` : null;
+    const lookup = (k) => msgs[k] ?? getMessages('en')[k] ?? getMessages('es')[k];
     // Cadena de fallback: idioma activo → inglés → español → clave cruda.
     // Así jamás se muestra "scanner.title" en pantalla aunque falte una traducción.
-    const msg = msgs[key] ?? getMessages('en')[key] ?? getMessages('es')[key];
+    const msg = lookup((pluralKey && lookup(pluralKey) !== undefined ? pluralKey : key));
     return msg !== undefined ? interpolate(msg, vars) : key;
   }, [locale]);
 

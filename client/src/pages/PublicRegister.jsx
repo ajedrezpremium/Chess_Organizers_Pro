@@ -17,6 +17,7 @@ export default function PublicRegister() {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
+  const [consent, setConsent] = useState(false);
   const [requiresPayment, setRequiresPayment] = useState(false);
   const [checkoutUrl, setCheckoutUrl] = useState(null);
   const [regStatus, setRegStatus] = useState(null);
@@ -109,10 +110,11 @@ export default function PublicRegister() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!consent) { setError('Debes aceptar la política de privacidad para enviar la inscripción.'); return; }
     setSaving(true);
     setError('');
     try {
-      const result = await api.public.register(id, form);
+      const result = await api.public.register(id, { ...form, consent: true });
       if (result.requires_payment && result.checkout_url) {
         setRequiresPayment(true);
         setCheckoutUrl(result.checkout_url);
@@ -247,9 +249,19 @@ export default function PublicRegister() {
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-2 focus:ring-amber-500 outline-none placeholder-gray-500" placeholder={t('register.placeholderNotes')} />
           </div>
 
+          <label className="flex items-start gap-2 text-xs text-gray-300">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required
+              className="mt-0.5 rounded bg-gray-800 border-gray-700 text-amber-500 focus:ring-amber-500" />
+            <span>
+              He leído y acepto la{' '}
+              <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="text-amber-400 underline hover:text-amber-300">política de privacidad</a>
+              {' '}y el tratamiento de mis datos para gestionar la inscripción. Si el jugador es menor, lo acepto como tutor legal.
+            </span>
+          </label>
+
           {error && <div role="alert" className="bg-red-900/50 border border-red-800 text-red-300 px-4 py-2 rounded text-sm">{error}</div>}
 
-          <button type="submit" disabled={saving}
+          <button type="submit" disabled={saving || !consent}
             className="w-full bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-black font-semibold py-2.5 rounded-lg transition text-sm">
             {saving ? t('register.sending') : fee > 0 ? `Pagar ${formattedFee} ${currency.toUpperCase()} e inscribirse` : t('register.sendRequest')}
           </button>

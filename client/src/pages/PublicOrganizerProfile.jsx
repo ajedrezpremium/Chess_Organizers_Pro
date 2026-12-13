@@ -24,7 +24,7 @@ export default function PublicOrganizerProfile() {
   );
 
   if (!data) return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center text-gray-500">
+    <div className="min-h-screen bg-gray-950 flex items-center justify-center text-gray-400">
       <div className="text-center"><div className="text-4xl mb-3">👤</div><p>Organizador no encontrado</p></div>
     </div>
   );
@@ -48,11 +48,11 @@ export default function PublicOrganizerProfile() {
       <header className="border-b border-gray-800 bg-gray-900/80">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-4 text-xs">
           <Link to="/public" className="text-amber-500 hover:underline">♛ Torneos</Link>
-          <Link to="/public/organizers" className="text-gray-500 hover:text-gray-300">Organizadores</Link>
+          <Link to="/public/organizers" className="text-gray-400 hover:text-gray-300">Organizadores</Link>
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-4 py-8">
+      <main className="max-w-6xl mx-auto px-4 py-8" aria-label={organizer.name}>
         {/* Profile header */}
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 mb-6">
           <div className="flex items-center gap-4">
@@ -61,16 +61,15 @@ export default function PublicOrganizerProfile() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-white">{organizer.name}</h1>
-              <div className="flex flex-wrap gap-3 mt-1 text-sm text-gray-500">
-                {organizer.email && <span>{organizer.email}</span>}
+              <div className="flex flex-wrap gap-3 mt-1 text-sm text-gray-400">
                 {organizer.federation && <span>{organizer.federation}</span>}
               </div>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3 mt-6">
-            <div className="text-center bg-gray-800/50 rounded-lg py-3"><div className="text-xl font-bold text-amber-500">{tournaments.length}</div><div className="text-xs text-gray-500">Torneos</div></div>
-            <div className="text-center bg-gray-800/50 rounded-lg py-3"><div className="text-xl font-bold text-green-400">{active}</div><div className="text-xs text-gray-500">Activos</div></div>
-            <div className="text-center bg-gray-800/50 rounded-lg py-3"><div className="text-xl font-bold text-blue-400">{totalPlayers}</div><div className="text-xs text-gray-500">Jugadores</div></div>
+            <div className="text-center bg-gray-800/50 rounded-lg py-3"><div className="text-xl font-bold text-amber-500">{tournaments.length}</div><div className="text-xs text-gray-400">Torneos</div></div>
+            <div className="text-center bg-gray-800/50 rounded-lg py-3"><div className="text-xl font-bold text-green-400">{active}</div><div className="text-xs text-gray-400">Activos</div></div>
+            <div className="text-center bg-gray-800/50 rounded-lg py-3"><div className="text-xl font-bold text-blue-400">{totalPlayers}</div><div className="text-xs text-gray-400">Jugadores</div></div>
           </div>
         </div>
 
@@ -86,7 +85,7 @@ export default function PublicOrganizerProfile() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h3 className="font-semibold text-white">{tr.name}</h3>
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1 text-sm text-gray-500">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1 text-sm text-gray-400">
                       <span>{SYS_LABELS[tr.system] || tr.system}</span>
                       <span>{tr.n_rounds} rondas</span>
                       {tr.federation && <span>{tr.federation}</span>}
@@ -95,7 +94,7 @@ export default function PublicOrganizerProfile() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs text-gray-500">{tr.player_count || 0} jug.</span>
+                    <span className="text-xs text-gray-400">{tr.player_count || 0} jug.</span>
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                       tr.status === 'active' ? 'bg-green-900 text-green-300' : 'bg-blue-900 text-blue-300'
                     }`}>{tr.status}</span>
@@ -105,7 +104,7 @@ export default function PublicOrganizerProfile() {
             ))}
           </div>
         )}
-      </div>
+      </main>
     </div>
     </>
   );

@@ -15,7 +15,7 @@ const router = Router();
 router.get('/tournaments', async (req, res) => {
   const db = getDb();
   const { page = 1, limit = 20, federation, status, system, search, from, to } = req.query;
-  let sql = "SELECT id, name, system, n_rounds, federation, status, city, start_date, end_date, time_control, description, created_at FROM tournaments WHERE status != 'pending'";
+  let sql = "SELECT id, name, system, n_rounds, federation, status, city, start_date, end_date, time_control, description, created_at FROM tournaments WHERE status IN ('active','finished')";
   const params = [];
 
   if (federation) { sql += ' AND federation = ?'; params.push(federation); }
@@ -32,7 +32,7 @@ router.get('/tournaments', async (req, res) => {
     const cnt = await db.prepare('SELECT COUNT(*) as c FROM tournament_players WHERE tournament_id = ?').get(t.id);
     t.player_count = cnt.c;
   }
-  const total = await db.prepare("SELECT COUNT(*) as count FROM tournaments WHERE status != 'pending'").get();
+  const total = await db.prepare("SELECT COUNT(*) as count FROM tournaments WHERE status IN ('active','finished')").get();
   res.json({ tournaments, total: total.count, page: parseInt(page) });
 });
 
@@ -275,7 +275,7 @@ router.get('/players/:id/tournaments', async (req, res) => {
 // GET /public/federations — lista de federaciones con torneos
 router.get('/federations', async (req, res) => {
   const db = getDb();
-  const fromTours = await db.prepare("SELECT DISTINCT federation FROM tournaments WHERE federation != '' AND status != 'pending' ORDER BY federation").all();
+  const fromTours = await db.prepare("SELECT DISTINCT federation FROM tournaments WHERE federation != '' AND status IN ('active','finished') ORDER BY federation").all();
   const fromSettings = await db.prepare("SELECT federation, name, logo_url FROM federation_settings ORDER BY name").all();
   const fedMap = {};
   for (const t of fromTours) if (t.federation) fedMap[t.federation] = { code: t.federation, name: t.federation, logo_url: '' };
@@ -286,19 +286,19 @@ router.get('/federations', async (req, res) => {
 // GET /public/stats — estadísticas globales del catálogo
 router.get('/stats', async (req, res) => {
   const db = getDb();
-  const total = await db.prepare("SELECT COUNT(*) as c FROM tournaments WHERE status != 'pending'").get().c;
+  const total = await db.prepare("SELECT COUNT(*) as c FROM tournaments WHERE status IN ('active','finished')").get().c;
   const active = await db.prepare("SELECT COUNT(*) as c FROM tournaments WHERE status = 'active'").get().c;
   const finished = await db.prepare("SELECT COUNT(*) as c FROM tournaments WHERE status = 'finished'").get().c;
-  const totalPlayers = await db.prepare("SELECT COUNT(*) as c FROM tournament_players tp JOIN tournaments t ON t.id = tp.tournament_id WHERE t.status != 'pending'").get().c;
+  const totalPlayers = await db.prepare("SELECT COUNT(*) as c FROM tournament_players tp JOIN tournaments t ON t.id = tp.tournament_id WHERE t.status IN ('active','finished')").get().c;
   const byFederation = await db.prepare(`
     SELECT federation, COUNT(*) as count FROM tournaments
-    WHERE federation != '' AND status != 'pending' GROUP BY federation ORDER BY count DESC LIMIT 10
+    WHERE federation != '' AND status IN ('active','finished') GROUP BY federation ORDER BY count DESC LIMIT 10
   `).all();
   const bySystem = await db.prepare(`
     SELECT system, COUNT(*) as count FROM tournaments
-    WHERE status != 'pending' GROUP BY system ORDER BY count DESC
+    WHERE status IN ('active','finished') GROUP BY system ORDER BY count DESC
   `).all();
-  const totalOrganizers = await db.prepare("SELECT COUNT(DISTINCT created_by) as c FROM tournaments WHERE status != 'pending'").get().c;
+  const totalOrganizers = await db.prepare("SELECT COUNT(DISTINCT created_by) as c FROM tournaments WHERE status IN ('active','finished')").get().c;
   res.json({ total, active, finished, totalPlayers, byFederation, bySystem, totalOrganizers });
 });
 
@@ -306,12 +306,12 @@ router.get('/stats', async (req, res) => {
 router.get('/organizers', async (req, res) => {
   const db = getDb();
   const organizers = await db.prepare(`
-    SELECT u.id, u.name, u.email, u.federation,
-           (SELECT COUNT(*) FROM tournaments t WHERE t.created_by = u.id AND t.status != 'pending') as tournament_count,
+    SELECT u.id, u.name, u.federation,
+           (SELECT COUNT(*) FROM tournaments t WHERE t.created_by = u.id AND t.status IN ('active','finished')) as tournament_count,
            (SELECT COUNT(*) FROM tournaments t WHERE t.created_by = u.id AND t.status = 'active') as active_count,
            (SELECT COUNT(*) FROM tournaments t WHERE t.created_by = u.id AND t.status = 'finished') as finished_count
     FROM users u
-    WHERE u.id IN (SELECT DISTINCT created_by FROM tournaments WHERE status != 'pending')
+    WHERE u.id IN (SELECT DISTINCT created_by FROM tournaments WHERE status IN ('active','finished'))
     ORDER BY tournament_count DESC
   `).all();
   res.json(organizers);
@@ -320,13 +320,15 @@ router.get('/organizers', async (req, res) => {
 // GET /public/organizers/:id — detalle de organizador + sus torneos
 router.get('/organizers/:id', async (req, res) => {
   const db = getDb();
-  const org = await db.prepare("SELECT id, name, email, federation FROM users WHERE id = ?").get(req.params.id);
+  // Sin email: la ficha pública no debe exponer el contacto del organizador a
+  // scrapers (F-17). El contacto se hace por el formulario de inscripción.
+  const org = await db.prepare("SELECT id, name, federation FROM users WHERE id = ?").get(req.params.id);
   if (!org) return res.status(404).json({ error: 'Organizador no encontrado' });
 
   const tournaments = await db.prepare(`
     SELECT t.id, t.name, t.system, t.n_rounds, t.federation, t.city, t.start_date, t.status,
            (SELECT COUNT(*) FROM tournament_players WHERE tournament_id = t.id) as player_count
-    FROM tournaments t WHERE t.created_by = ? AND t.status != 'pending' ORDER BY t.created_at DESC
+    FROM tournaments t WHERE t.created_by = ? AND t.status IN ('active','finished') ORDER BY t.created_at DESC
   `).all(req.params.id);
 
   res.json({ organizer: org, tournaments });
@@ -336,7 +338,7 @@ router.get('/organizers/:id', async (req, res) => {
 
 router.get('/widget/tournaments/:id/standings', async (req, res) => {
   const db = getDb();
-  const tournament = await db.prepare("SELECT id, name, federation, system, n_rounds, tiebreaks, primary_color, secondary_color, logo_url FROM tournaments WHERE id = ? AND status != 'pending'").get(req.params.id);
+  const tournament = await db.prepare("SELECT id, name, federation, system, n_rounds, tiebreaks, primary_color, secondary_color, logo_url FROM tournaments WHERE id = ? AND status IN ('active','finished')").get(req.params.id);
   if (!tournament) return res.status(404).send('Torneo no encontrado');
 
   const players = await buildPlayerState(db, req.params.id);
@@ -394,7 +396,7 @@ router.get('/widget/tournaments/:id/standings', async (req, res) => {
 
 router.get('/widget/tournaments/:id/wall', async (req, res) => {
   const db = getDb();
-  const tournament = await db.prepare("SELECT id, name, primary_color, secondary_color, logo_url, system, n_rounds FROM tournaments WHERE id = ? AND status != 'pending'").get(req.params.id);
+  const tournament = await db.prepare("SELECT id, name, primary_color, secondary_color, logo_url, system, n_rounds FROM tournaments WHERE id = ? AND status IN ('active','finished')").get(req.params.id);
   if (!tournament) return res.status(404).send('Torneo no encontrado');
 
   const round = await db.prepare("SELECT * FROM rounds WHERE tournament_id = ? AND status IN ('generated','published') ORDER BY round_number ASC").all(req.params.id).pop();
@@ -463,7 +465,7 @@ function resultPoints(r) {
 router.get('/tournaments/:id/crosstab', async (req, res) => {
   try {
     const db = getDb();
-    const tournament = await db.prepare("SELECT * FROM tournaments WHERE id = ? AND status != 'pending'").get(req.params.id);
+    const tournament = await db.prepare("SELECT * FROM tournaments WHERE id = ? AND status IN ('active','finished')").get(req.params.id);
     if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' });
 
     const players = await buildPlayerState(db, req.params.id);
@@ -589,7 +591,7 @@ router.get('/tournaments/:id/registration-status', async (req, res) => {
 // POST /public/tournaments/:id/register — auto-registro de jugador
 router.post('/tournaments/:id/register', async (req, res) => {
   const db = getDb();
-  const t = await db.prepare("SELECT * FROM tournaments WHERE id = ? AND status != 'pending'").get(req.params.id);
+  const t = await db.prepare("SELECT * FROM tournaments WHERE id = ? AND status IN ('active','finished')").get(req.params.id);
   if (!t) return res.status(404).json({ error: 'Torneo no encontrado' });
 
   // ── Registration open checks ──
@@ -621,7 +623,7 @@ router.post('/tournaments/:id/register', async (req, res) => {
     }
   }
 
-  const { name, last_name, email, fide_id, fide_rating, federation, title, phone, notes, custom_data } = req.body;
+  const { name, last_name, email, fide_id, fide_rating, federation, title, phone, notes, custom_data, consent } = req.body;
   if (!name || name.trim().length === 0) return res.status(400).json({ error: 'El nombre es obligatorio' });
 
   // ── Duplicate check ──
@@ -648,6 +650,12 @@ router.post('/tournaments/:id/register', async (req, res) => {
   let customFields = [];
   try { customFields = JSON.parse(t.custom_fields || '[]'); } catch {}
   const validatedCustomData = {};
+  // RGPD: constancia de consentimiento sin tocar el esquema (se guarda en el
+  // JSON que ya existe). Solo se registra si el cliente lo declara.
+  if (consent === true) {
+    validatedCustomData._consent_at = new Date().toISOString();
+    validatedCustomData._consent_policy = 'privacy-v1';
+  }
   if (custom_data && typeof custom_data === 'object') {
     for (const field of customFields) {
       const val = custom_data[field.key];

@@ -48,13 +48,13 @@ export default function PublicPlayerProfile() {
           </Link>
           <div className="flex items-center gap-4 text-xs">
             <LangSwitcher />
-            <Link to="/public" className="text-gray-500 hover:text-gray-300 transition">{t('nav.tournaments')}</Link>
-            <Link to="/public/players" className="text-gray-500 hover:text-gray-300 transition">{t('nav.players')}</Link>
+            <Link to="/public" className="text-gray-400 hover:text-gray-300 transition">{t('nav.tournaments')}</Link>
+            <Link to="/public/players" className="text-gray-400 hover:text-gray-300 transition">{t('nav.players')}</Link>
           </div>
         </div>
       </header>
 
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <main className="max-w-4xl mx-auto px-4 py-8" aria-label="Perfil de jugador">
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 mb-8">
           <div className="flex items-start justify-between">
             <div>
@@ -70,7 +70,7 @@ export default function PublicPlayerProfile() {
             {player.fide_rating > 0 && (
               <div className="text-right">
                 <div className="text-4xl font-bold text-amber-400">{player.fide_rating}</div>
-                <div className="text-xs text-gray-500">{t('player.elo')}</div>
+                <div className="text-xs text-gray-400">{t('player.elo')}</div>
               </div>
             )}
           </div>
@@ -79,7 +79,7 @@ export default function PublicPlayerProfile() {
         <h2 className="text-xl font-bold text-white mb-4">{t('player.history')}</h2>
 
         {tournaments.length === 0 ? (
-          <div className="text-center py-12 text-gray-500">
+          <div className="text-center py-12 text-gray-400">
             <p>{t('player.noHistory')}</p>
           </div>
         ) : (
@@ -90,7 +90,7 @@ export default function PublicPlayerProfile() {
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="font-medium text-white">{tr.name}</div>
-                    <div className="text-xs text-gray-500 mt-0.5 space-x-3">
+                    <div className="text-xs text-gray-400 mt-0.5 space-x-3">
                       <span>{tr.system === 'dutch' ? 'Suizo' : tr.system}</span>
                       <span>{t('tournament.roundsCount', { n: tr.n_rounds })}</span>
                       {tr.city && <span>{tr.city}</span>}
@@ -99,7 +99,7 @@ export default function PublicPlayerProfile() {
                   </div>
                   <div className="text-right">
                     <div className="text-lg font-bold text-amber-400">{tr.current_points?.toFixed(1)}</div>
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-gray-400">
                       {tr.final_position ? `#${tr.final_position}` : t('player.inProgress')}
                     </div>
                   </div>
@@ -108,7 +108,7 @@ export default function PublicPlayerProfile() {
             ))}
           </div>
         )}
-      </div>
+      </main>
 
       <footer className="border-t border-gray-800 py-6 mt-8">
         <div className="max-w-6xl mx-auto px-4 text-center text-xs text-gray-600">{t('app.footer')}</div>

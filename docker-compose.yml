@@ -6,7 +6,8 @@ services:
     environment:
       - NODE_ENV=production
       - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
-      - DB_PATH=/data/chessorganizers.db
+      - DATABASE_URL=${DATABASE_URL}
+      - DATABASE_POOLER_URL=${DATABASE_POOLER_URL:-}
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_USER=${SMTP_USER:-}

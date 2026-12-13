@@ -11,19 +11,15 @@ if ('serviceWorker' in navigator) {
     try {
       const reg = await navigator.serviceWorker.register('/sw.js');
 
-      // Auto-update cuando se detecta un nuevo SW
+      // Un deploy no debe recargar a mitad de ronda: se avisa y decide el
+      // árbitro (SWUpdatePrompt). Solo se activa al confirmar.
       reg.addEventListener('updatefound', () => {
         const newSW = reg.installing;
         newSW.addEventListener('statechange', () => {
           if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
-            reg.waiting?.postMessage({ type: 'SKIP_WAITING' });
+            window.dispatchEvent(new CustomEvent('sw-update', { detail: { registration: reg } }));
           }
         });
-      });
-
-      // Recargar cuando el nuevo SW toma el control
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        window.location.reload();
       });
     } catch (err) {
       console.warn('SW registration failed:', err);
