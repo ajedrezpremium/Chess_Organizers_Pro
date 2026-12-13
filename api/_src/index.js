@@ -89,7 +89,8 @@ app.get('/sitemap.xml', async (req, res) => {
     // Un sitemap sin torneos sigue siendo un sitemap válido.
     console.error('sitemap: no se pudo leer torneos', e.message);
   }
-  const urlNode = (loc, lastmod) => `  <url>\n    <loc>${base}${loc}</loc>${lastmod ? `\n    <lastmod>${String(lastmod).slice(0, 10)}</lastmod>` : ''}\n  </url>`;
+  const isoDate = (v) => { if (!v) return ''; const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v).slice(0, 10) : d.toISOString().slice(0, 10); };
+  const urlNode = (loc, lastmod) => `  <url>\n    <loc>${base}${loc}</loc>${lastmod ? `\n    <lastmod>${isoDate(lastmod)}</lastmod>` : ''}\n  </url>`;
   const body = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
@@ -155,6 +156,9 @@ app.use('/api/public', publicRoutes);
 
 // ── Static assets + SPA fallback ────────────────────────────────────
 const API_PREFIXES = ['/auth/', '/public/', '/api/', '/tournaments/', '/players/', '/fide/', '/stats/', '/health', '/pairings/', '/rounds/', '/membership/', '/validation/', '/stripe/', '/api/v1/', '/external/', '/webhooks/', '/api-keys/', '/import/', '/notifications/', '/leagues/', '/matches/', '/teams/', '/team_members/', '/groups/', '/incidents/', '/discover/', '/ai/', '/sitemap.xml'];
+// 404 JSON para /api/* desconocido (antes del fallback SPA). Las rutas /api
+// reales están montadas arriba; lo que llegue aquí no existe.
+app.use('/api', (req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
 app.use(express.static(config.clientDist));
 app.use((req, res, next) => {
   if (req.method === 'GET' && !API_PREFIXES.some((p) => req.path.startsWith(p))) {
