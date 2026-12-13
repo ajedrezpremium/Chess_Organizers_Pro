@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+# El despliegue vivo es Vercel (build desde este repo). Este pipeline no
+# despliega: solo impide que llegue a master algo que no compila, no pasa el
+# lint o rompe la autorización por torneo.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests (motor, TRF, política de acceso)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: TRF
+        run: node --test tests/trf.test.js
+      - name: Motor de emparejamientos
+        run: node --experimental-vm-modules tests/engine.test.js
+      - name: Política de acceso por torneo
+        run: node --experimental-test-module-mocks --test tests/tournamentAccess.test.js
+      - name: Integración (sin bbpPairings)
+        run: node tests/integration.test.js --js-only
+
+  api:
+    name: API (rutas + autorización)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+        working-directory: api
+      - name: Suite de rutas y cross-tenant
+        run: npm test
+        working-directory: api
+
+  client:
+    name: Client (lint + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+        working-directory: client
+      - name: Lint (0 errores)
+        run: npm run lint
+        working-directory: client
+      - name: Build de producción
+        run: npm run build
+        working-directory: client
