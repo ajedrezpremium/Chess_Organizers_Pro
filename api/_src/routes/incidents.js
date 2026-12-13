@@ -1,6 +1,15 @@
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { authenticate } from '../middleware/auth.js';
+import { requireTournamentStaff } from '../middleware/tournamentAccess.js';
+
+const fromIncident = {
+  resolve: async (req, db) => {
+    const row = await db.prepare('SELECT tournament_id FROM incidents WHERE id = ?').get(req.params.id);
+    return row ? row.tournament_id : null;
+  },
+  notFound: 'Incidencia no encontrada',
+};
 
 const router = Router();
 
@@ -16,7 +25,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // POST /incidents
-router.post('/', authenticate, async (req, res) => {
+router.post('/', authenticate, requireTournamentStaff({ fromBody: 'tournament_id' }), async (req, res) => {
   try {
     const db = getDb();
     const { tournament_id, round_id, board, type, priority, title, description } = req.body;
@@ -30,7 +39,7 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // PATCH /incidents/:id
-router.patch('/:id', authenticate, async (req, res) => {
+router.patch('/:id', authenticate, requireTournamentStaff(fromIncident), async (req, res) => {
   try {
     const db = getDb();
     const { status, priority, description } = req.body;
@@ -48,7 +57,7 @@ router.patch('/:id', authenticate, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-router.delete('/:id', authenticate, async (req, res) => {
+router.delete('/:id', authenticate, requireTournamentStaff(fromIncident), async (req, res) => {
   try {
     const db = getDb();
     await db.prepare('DELETE FROM incidents WHERE id = ?').run(req.params.id);

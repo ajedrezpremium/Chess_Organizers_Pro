@@ -41,6 +41,9 @@ export default {
     models: get('AI_MODELS', 'openrouter/free,google/gemini-2.5-flash'),
     geminiKey: get('GEMINI_API_KEY', get('GOOGLE_API_KEY', '')),
     geminiModel: get('GEMINI_MODEL', 'gemini-3.5-flash'),
+    // Groq: inferencia LPU de respaldo si fallan OpenRouter y Gemini.
+    groqKey: get('GROQ_API_KEY', ''),
+    groqModel: get('GROQ_MODEL', 'openai/gpt-oss-120b'),
     systemPrompt: FIDE_LAWS_SYSTEM_PROMPT,
   },
 

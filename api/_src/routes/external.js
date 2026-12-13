@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, authorize } from '../middleware/auth.js';
 import { lookupPlayer } from '../services/external.js';
 
 async function getScrapers() {
@@ -305,7 +305,7 @@ router.post('/import-tournament', authenticate, async (req, res) => {
 });
 
 // POST /external/clear-cache — limpiar caché de scrapers (admin)
-router.post('/clear-cache', authenticate, async (req, res) => {
+router.post('/clear-cache', authenticate, authorize('admin'), async (req, res) => {
   try {
     const { source } = req.body;
     (await getScrapers()).clearCache(source);

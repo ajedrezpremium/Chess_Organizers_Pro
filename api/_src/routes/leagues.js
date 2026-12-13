@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { authenticate } from '../middleware/auth.js';
+import { requireTournamentOwner } from '../middleware/tournamentAccess.js';
 import { buildPlayerState } from '../utils/roundUtils.js';
 import { calculateTiebreak } from '../../../src/engine/tiebreaks.js';
 import { DEFAULT_TIEBREAK_ORDER } from '../../../src/engine/types.js';
@@ -27,15 +28,15 @@ router.get('/', async (req, res) => {
     SELECT l.*,
       (SELECT COUNT(*) FROM league_tournaments lt JOIN tournaments t ON t.id = lt.tournament_id WHERE lt.league_id = l.id) as tournament_count,
       (SELECT COUNT(*) FROM league_participants WHERE league_id = l.id) as participant_count
-    FROM leagues l ORDER BY l.created_at DESC
-  `).all();
+    FROM leagues l WHERE l.created_by = ? ORDER BY l.created_at DESC
+  `).all(req.user.id);
   res.json(leagues);
 });
 
 // GET /leagues/:id
 router.get('/:id', async (req, res) => {
   const db = getDb();
-  const league = await db.prepare('SELECT * FROM leagues WHERE id = ?').get(req.params.id);
+  const league = await db.prepare('SELECT * FROM leagues WHERE id = ? AND created_by = ?').get(req.params.id, req.user.id);
   if (!league) return res.status(404).json({ error: 'Liga no encontrada' });
 
   league.tournaments = await db.prepare(`
@@ -78,7 +79,7 @@ router.delete('/:id', async (req, res) => {
 });
 
 // POST /leagues/:id/tournaments — asignar torneo a liga
-router.post('/:id/tournaments', async (req, res) => {
+router.post('/:id/tournaments', requireTournamentOwner({ fromBody: 'tournament_id' }), async (req, res) => {
   const db = getDb();
   const league = await db.prepare('SELECT * FROM leagues WHERE id = ? AND created_by = ?').get(req.params.id, req.user.id);
   if (!league) return res.status(404).json({ error: 'Liga no encontrada' });
@@ -96,6 +97,8 @@ router.post('/:id/tournaments', async (req, res) => {
 // DELETE /leagues/:lid/tournaments/:tid
 router.delete('/:lid/tournaments/:tid', async (req, res) => {
   const db = getDb();
+  const league = await db.prepare('SELECT id FROM leagues WHERE id = ? AND created_by = ?').get(req.params.lid, req.user.id);
+  if (!league) return res.status(404).json({ error: 'Liga no encontrada' });
   await db.prepare('DELETE FROM league_tournaments WHERE league_id = ? AND tournament_id = ?').run(req.params.lid, req.params.tid);
   res.json({ ok: true });
 });
@@ -103,7 +106,7 @@ router.delete('/:lid/tournaments/:tid', async (req, res) => {
 // POST /leagues/:id/calculate-standings — recalcular clasificación
 router.post('/:id/calculate-standings', async (req, res) => {
   const db = getDb();
-  const league = await db.prepare('SELECT * FROM leagues WHERE id = ?').get(req.params.id);
+  const league = await db.prepare('SELECT * FROM leagues WHERE id = ? AND created_by = ?').get(req.params.id, req.user.id);
   if (!league) return res.status(404).json({ error: 'Liga no encontrada' });
 
   const tournaments = await db.prepare(`

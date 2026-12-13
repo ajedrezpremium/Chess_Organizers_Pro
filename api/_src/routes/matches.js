@@ -1,9 +1,26 @@
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { authenticate } from '../middleware/auth.js';
+import { requireTournamentStaff } from '../middleware/tournamentAccess.js';
 
 const router = Router();
 router.use(authenticate);
+
+const fromMatch = {
+  resolve: async (req, db) => {
+    const row = await db.prepare('SELECT tournament_id FROM team_matches WHERE id = ?').get(req.params.id);
+    return row ? row.tournament_id : null;
+  },
+  notFound: 'Match no encontrado',
+};
+
+const fromMatchParam = {
+  resolve: async (req, db) => {
+    const row = await db.prepare('SELECT tournament_id FROM team_matches WHERE id = ?').get(req.params.mid);
+    return row ? row.tournament_id : null;
+  },
+  notFound: 'Match no encontrado',
+};
 
 // GET /matches?tournament_id=
 router.get('/', async (req, res) => {
@@ -55,7 +72,14 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST /matches
-router.post('/', async (req, res) => {
+router.post('/', requireTournamentStaff({
+  resolve: async (req, db) => {
+    if (req.body.tournament_id) return req.body.tournament_id;
+    const team = await db.prepare('SELECT tournament_id FROM teams WHERE id = ?').get(req.body.home_team_id);
+    return team ? team.tournament_id : null;
+  },
+  notFound: 'Equipos requeridos',
+}), async (req, res) => {
   const db = getDb();
   const { tournament_id, home_team_id, away_team_id, match_date, location, round } = req.body;
   if (!home_team_id || !away_team_id) return res.status(400).json({ error: 'Equipos requeridos' });
@@ -64,6 +88,9 @@ router.post('/', async (req, res) => {
   const away = await db.prepare('SELECT id, tournament_id FROM teams WHERE id = ?').get(away_team_id);
   if (!home || !away) return res.status(404).json({ error: 'Equipo no encontrado' });
   const tid = tournament_id || home.tournament_id;
+  if (String(away.tournament_id) !== String(tid) || String(home.tournament_id) !== String(tid)) {
+    return res.status(400).json({ error: 'Los equipos no pertenecen al mismo torneo' });
+  }
   const result = await db.prepare(
     'INSERT INTO team_matches (tournament_id, home_team_id, away_team_id, match_date, location, round, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)'
   ).run(tid, home_team_id, away_team_id, match_date || null, location || '', round || 1, req.user.id);
@@ -72,7 +99,7 @@ router.post('/', async (req, res) => {
 });
 
 // PUT /matches/:id
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireTournamentStaff(fromMatch), async (req, res) => {
   const db = getDb();
   const allowed = ['match_date','location','round','status','home_score','away_score'];
   const updates = []; const params = [];
@@ -94,12 +121,9 @@ router.delete('/:id', async (req, res) => {
 });
 
 // POST /matches/:id/pairings — añadir pairing a match
-router.post('/:id/pairings', async (req, res) => {
+router.post('/:id/pairings', requireTournamentStaff(fromMatch), async (req, res) => {
   const db = getDb();
-  const m = await db.prepare(`
-    SELECT tm.* FROM team_matches tm JOIN teams t ON t.id = tm.home_team_id
-    WHERE tm.id = ? AND t.tournament_id = (SELECT tournament_id FROM teams WHERE id = tm.home_team_id)
-  `).get(req.params.id);
+  const m = await db.prepare('SELECT * FROM team_matches WHERE id = ?').get(req.params.id);
   if (!m) return res.status(404).json({ error: 'Match no encontrado' });
 
   const { home_player_id, away_player_id, board } = req.body;
@@ -124,11 +148,12 @@ router.post('/:id/pairings', async (req, res) => {
 });
 
 // PUT /matches/:mid/pairings/:pid — actualizar resultado
-router.put('/:mid/pairings/:pid', async (req, res) => {
+router.put('/:mid/pairings/:pid', requireTournamentStaff(fromMatchParam), async (req, res) => {
   const db = getDb();
   const { result } = req.body;
   if (!result) return res.status(400).json({ error: 'Resultado requerido' });
-  await db.prepare('UPDATE match_pairings SET result = ? WHERE id = ?').run(result, req.params.pid);
+  const r = await db.prepare('UPDATE match_pairings SET result = ? WHERE id = ? AND team_match_id = ?').run(result, req.params.pid, req.params.mid);
+  if (!r.changes) return res.status(404).json({ error: 'Pairing no encontrado en este match' });
 
   // Recalcular scores del match
   const pairings = await db.prepare('SELECT result FROM match_pairings WHERE team_match_id = ?').all(req.params.mid);
@@ -144,7 +169,7 @@ router.put('/:mid/pairings/:pid', async (req, res) => {
 });
 
 // DELETE /matches/:mid/pairings/:pid
-router.delete('/:mid/pairings/:pid', async (req, res) => {
+router.delete('/:mid/pairings/:pid', requireTournamentStaff(fromMatchParam), async (req, res) => {
   const db = getDb();
   await db.prepare('DELETE FROM match_pairings WHERE id = ? AND team_match_id = ?').run(req.params.pid, req.params.mid);
   res.json({ ok: true });

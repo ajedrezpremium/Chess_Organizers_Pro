@@ -1,17 +1,10 @@
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { authenticate, authorize } from '../middleware/auth.js';
+import { canAccessTournament, requireTournamentOwner } from '../middleware/tournamentAccess.js';
 import { publish } from '../services/pubsub.js';
 
 const router = Router();
-
-// ── Helpers ────────────────────────────────────────────────────────
-
-async function isArbiterOf(db, tournamentId, userId) {
-  const t = await db.prepare('SELECT created_by FROM tournaments WHERE id = ?').get(tournamentId);
-  if (t && t.created_by === userId) return true;
-  return !!await db.prepare('SELECT id FROM tournament_arbiters WHERE tournament_id = ? AND user_id = ?').get(tournamentId, userId);
-}
 
 // ── GET /arbiters/search-users?q=email ────────────────────────────
 router.get('/search-users', authenticate, async (req, res) => {
@@ -39,7 +32,7 @@ router.get('/tournaments', authenticate, async (req, res) => {
 // ── GET /arbiters/tournaments/:id — datos para el panel ─────────
 router.get('/tournaments/:id', authenticate, async (req, res) => {
   const db = getDb();
-  if (!isArbiterOf(db, req.params.id, req.user.id)) return res.status(403).json({ error: 'No eres árbitro de este torneo' });
+  if (!await canAccessTournament(db, req.user, req.params.id, 'staff')) return res.status(403).json({ error: 'No eres árbitro de este torneo' });
 
   const tournament = await db.prepare("SELECT * FROM tournaments WHERE id = ? AND status != 'pending'").get(req.params.id);
   if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' });
@@ -89,7 +82,7 @@ router.patch('/rounds/:rid/result', authenticate, async (req, res) => {
     WHERE r.id = ?
   `).get(req.params.rid);
   if (!round) return res.status(404).json({ error: 'Ronda no encontrada' });
-  if (!isArbiterOf(db, round.tid, req.user.id)) return res.status(403).json({ error: 'No eres árbitro de este torneo' });
+  if (!await canAccessTournament(db, req.user, round.tid, 'staff')) return res.status(403).json({ error: 'No eres árbitro de este torneo' });
 
   const { pairing_id, result } = req.body;
   if (!pairing_id || !result) return res.status(400).json({ error: 'Se requieren pairing_id y result' });
@@ -108,7 +101,7 @@ router.post('/players/:tpId/check-in', authenticate, async (req, res) => {
     JOIN tournaments t ON t.id = tp.tournament_id WHERE tp.id = ?
   `).get(req.params.tpId);
   if (!tp) return res.status(404).json({ error: 'Jugador no encontrado' });
-  if (!isArbiterOf(db, tp.tid, req.user.id)) return res.status(403).json({ error: 'No eres árbitro de este torneo' });
+  if (!await canAccessTournament(db, req.user, tp.tid, 'staff')) return res.status(403).json({ error: 'No eres árbitro de este torneo' });
 
   await db.prepare('UPDATE tournament_players SET checked_in = 1 WHERE id = ?').run(req.params.tpId);
   publish(tp.tid, 'result:updated', { player_id: tp.id, checked_in: 1 });
@@ -116,12 +109,10 @@ router.post('/players/:tpId/check-in', authenticate, async (req, res) => {
 });
 
 // ── GET /arbiters/tournaments/:id/arbiters — lista árbitros ──────
-router.get('/tournaments/:id/arbiters', authenticate, async (req, res) => {
+// Los tres de abajo escriben `tournament_arbiters`, es decir, reparten
+// permisos: solo el dueño del torneo (o un admin) puede tocarlos.
+router.get('/tournaments/:id/arbiters', authenticate, requireTournamentOwner({ fromParam: 'id' }), async (req, res) => {
   const db = getDb();
-  const t = await db.prepare('SELECT created_by FROM tournaments WHERE id = ?').get(req.params.id);
-  if (!t) return res.status(404).json({ error: 'Torneo no encontrado' });
-  if (t.created_by !== req.user.id) return res.status(403).json({ error: 'Solo el organizador puede gestionar árbitros' });
-
   const arbiters = await db.prepare(`
     SELECT u.id, u.email, u.name, u.role, ta.created_at as added_at
     FROM tournament_arbiters ta JOIN users u ON u.id = ta.user_id
@@ -131,12 +122,8 @@ router.get('/tournaments/:id/arbiters', authenticate, async (req, res) => {
 });
 
 // ── POST /arbiters/tournaments/:id/arbiters — añadir árbitro ─────
-router.post('/tournaments/:id/arbiters', authenticate, async (req, res) => {
+router.post('/tournaments/:id/arbiters', authenticate, requireTournamentOwner({ fromParam: 'id' }), async (req, res) => {
   const db = getDb();
-  const t = await db.prepare('SELECT created_by FROM tournaments WHERE id = ?').get(req.params.id);
-  if (!t) return res.status(404).json({ error: 'Torneo no encontrado' });
-  if (t.created_by !== req.user.id) return res.status(403).json({ error: 'Solo el organizador puede gestionar árbitros' });
-
   const { user_id } = req.body;
   if (!user_id) return res.status(400).json({ error: 'Se requiere user_id' });
 
@@ -152,12 +139,8 @@ router.post('/tournaments/:id/arbiters', authenticate, async (req, res) => {
 });
 
 // ── DELETE /arbiters/tournaments/:id/arbiters/:userId ────────────
-router.delete('/tournaments/:id/arbiters/:userId', authenticate, async (req, res) => {
+router.delete('/tournaments/:id/arbiters/:userId', authenticate, requireTournamentOwner({ fromParam: 'id' }), async (req, res) => {
   const db = getDb();
-  const t = await db.prepare('SELECT created_by FROM tournaments WHERE id = ?').get(req.params.id);
-  if (!t) return res.status(404).json({ error: 'Torneo no encontrado' });
-  if (t.created_by !== req.user.id) return res.status(403).json({ error: 'Solo el organizador puede gestionar árbitros' });
-
   await db.prepare('DELETE FROM tournament_arbiters WHERE tournament_id = ? AND user_id = ?').run(req.params.id, req.params.userId);
   res.json({ ok: true });
 });

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { authenticate } from '../middleware/auth.js';
+import { requireTournamentStaff } from '../middleware/tournamentAccess.js';
 import { PairingEngine } from '../../../src/engine/pairingEngine.js';
 import { serializeTRF } from '../../../src/trf/trf.js';
 import { applyRoundResults, buildStandings } from '../../../src/engine/dutch.js';
@@ -221,7 +222,15 @@ router.patch('/rounds/:rid/schedule', authenticate, async (req, res) => {
 });
 
 // PATCH /rounds/:rid/result — guardar resultado de una partida
-router.patch('/rounds/:rid/result', authenticate, async (req, res) => {
+// Quien escribe el resultado debe ser owner o árbitro del torneo dueño de la
+// ronda, y el pairing tiene que pertenecer a esa ronda.
+router.patch('/rounds/:rid/result', authenticate, requireTournamentStaff({
+  resolve: async (req, db) => {
+    const r = await db.prepare('SELECT tournament_id FROM rounds WHERE id = ?').get(req.params.rid);
+    return r ? r.tournament_id : null;
+  },
+  notFound: 'Ronda no encontrada',
+}), async (req, res) => {
   const db = getDb();
   const { pairing_id, result } = req.body;
 
@@ -229,10 +238,10 @@ router.patch('/rounds/:rid/result', authenticate, async (req, res) => {
     return res.status(400).json({ error: 'Resultado inválido' });
   }
 
-  const pairing = await db.prepare('SELECT * FROM pairings WHERE id = ?').get(pairing_id);
+  const pairing = await db.prepare('SELECT * FROM pairings WHERE id = ? AND round_id = ?').get(pairing_id, req.params.rid);
   if (!pairing) return res.status(404).json({ error: 'Partida no encontrada' });
 
-  await db.prepare('UPDATE pairings SET result = ? WHERE id = ?').run(result, pairing_id);
+  await db.prepare('UPDATE pairings SET result = ? WHERE id = ? AND round_id = ?').run(result, pairing_id, req.params.rid);
 
   // Notificar SSE + Email + Webhooks
   const round = await db.prepare('SELECT tournament_id FROM rounds WHERE id = ?').get(pairing.round_id);

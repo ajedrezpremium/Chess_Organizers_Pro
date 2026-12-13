@@ -180,6 +180,52 @@ async function geminiAnswer(question, history, lang) {
   }
 }
 
+// Groq — endpoint compatible con OpenAI. Se usa como respaldo cuando
+// OpenRouter y Gemini fallan (o no tienen clave configurada).
+async function groqAnswer(question, history, l) {
+  const apiKey = config.ai.groqKey;
+  if (!apiKey) throw new Error('no-groq-key');
+  const model = config.ai.groqModel || 'openai/gpt-oss-120b';
+  const messages = [
+    { role: 'system', content: getSystemPrompt(l) },
+    ...(history || []).slice(-20).map((m) => ({ role: m.role, content: m.text })),
+    { role: 'user', content: question },
+  ];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 25000);
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({ model, messages, temperature: 0.3, max_tokens: 1024 }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`Groq HTTP ${res.status}`);
+    const data = await res.json();
+    const answer = data.choices?.[0]?.message?.content?.trim();
+    if (!answer) throw new Error('Groq empty answer');
+    if (looksLikeInternalReasoning(answer)) throw new Error('Groq leaky answer');
+    return { answer, source: 'groq', model: data.model || model, lang: l };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Ejecuta un proveedor de respaldo y devuelve null si falla, para seguir
+// con el siguiente eslabón de la cadena sin interrumpir la respuesta.
+async function tryFallback(fn, name) {
+  try {
+    const r = await fn();
+    if (r?.answer) return r;
+  } catch (e) {
+    console.warn(`${name} fallback failed:`, e.message);
+  }
+  return null;
+}
+
 function looksLikeInternalReasoning(text) {
   if (!text) return true;
   return /\*\*(Analyze|Evaluate|Crucial|Specific Task|Regla aplicable)/i.test(text)
@@ -201,15 +247,18 @@ export async function askFideRules(question, history = [], lang = 'es') {
   } catch {}
 
   const geminiKey = config.ai.geminiKey;
-  if (!apiKey && !geminiKey) {
+  const groqKey = config.ai.groqKey;
+  if (!apiKey && !geminiKey && !groqKey) {
     return localAnswer(question, l);
   }
-  if (!apiKey && geminiKey) {
-    try {
-      const g = await geminiAnswer(question, history, l);
-      if (g?.answer) return g;
-    } catch (e) {
-      console.warn('Gemini fallback failed:', e.message);
+  if (!apiKey) {
+    if (geminiKey) {
+      const g = await tryFallback(() => geminiAnswer(question, history, l), 'Gemini');
+      if (g) return g;
+    }
+    if (groqKey) {
+      const g = await tryFallback(() => groqAnswer(question, history, l), 'Groq');
+      if (g) return g;
     }
     return localAnswer(question, l);
   }
@@ -281,12 +330,12 @@ export async function askFideRules(question, history = [], lang = 'es') {
 
   const gk = config.ai.geminiKey;
   if (gk) {
-    try {
-      const g = await geminiAnswer(question, history, l);
-      if (g?.answer) return g;
-    } catch (e) {
-      console.warn('Gemini fallback failed:', e.message);
-    }
+    const g = await tryFallback(() => geminiAnswer(question, history, l), 'Gemini');
+    if (g) return g;
+  }
+  if (config.ai.groqKey) {
+    const g = await tryFallback(() => groqAnswer(question, history, l), 'Groq');
+    if (g) return g;
   }
   return await localAnswer(question, l);
 }

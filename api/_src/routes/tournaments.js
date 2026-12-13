@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { authenticate } from '../middleware/auth.js';
+import { requireTournamentOwner } from '../middleware/tournamentAccess.js';
 import { notifyRegistrationApproved, notifyTournamentFinished } from '../services/notifications.js';
 import { dispatchWebhooks } from '../services/webhooks.js';
 import { validate } from '../middleware/validate.js';
@@ -148,7 +149,7 @@ router.get('/:id/players', authenticate, async (req, res) => {
 });
 
 // PATCH /tournaments/:id/players/:pid/category — actualizar categoría
-router.patch('/:id/players/:pid/category', authenticate, async (req, res) => {
+router.patch('/:id/players/:pid/category', authenticate, requireTournamentOwner({ fromParam: 'id' }), async (req, res) => {
   const db = getDb();
   const { category } = req.body;
   const tp = await db.prepare('SELECT id FROM tournament_players WHERE id = ? AND tournament_id = ?').get(req.params.pid, req.params.id);
@@ -158,7 +159,7 @@ router.patch('/:id/players/:pid/category', authenticate, async (req, res) => {
 });
 
 // PATCH /tournaments/:id/players/:pid/penalty — aplicar penalización
-router.patch('/:id/players/:pid/penalty', authenticate, async (req, res) => {
+router.patch('/:id/players/:pid/penalty', authenticate, requireTournamentOwner({ fromParam: 'id' }), async (req, res) => {
   const db = getDb();
   const { points } = req.body; // Cantidad a penalizar (e.g. 0.5)
   const tp = await db.prepare('SELECT id, current_points, penalty_points FROM tournament_players WHERE id = ? AND tournament_id = ?').get(req.params.pid, req.params.id);

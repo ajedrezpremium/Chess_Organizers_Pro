@@ -12,7 +12,11 @@
                     "build":  "cd client && npm run build",
                     "seed":  "cd server \u0026\u0026 npm run seed",
                     "migrate":  "cd server \u0026\u0026 npm run migrate",
-                    "deploy":  "git push origin master"
+                    "deploy":  "git push origin master",
+                    "test":  "node --test tests/trf.test.js",
+                    "test:engine":  "node --experimental-vm-modules tests/engine.test.js",
+                    "test:access":  "node --experimental-test-module-mocks --test tests/tournamentAccess.test.js",
+                    "test:api":  "cd api \u0026\u0026 npm test"
                 },
     "devDependencies":  {
                             "concurrently":  "^9.1.0"

@@ -8,16 +8,17 @@ const router = Router();
 const SALT_ROUNDS = 12;
 
 // POST /auth/register
+// El rol NO se acepta del cuerpo: quien se registra desde la web es
+// organizador. `admin` y `federation` se asignan a mano en la BD.
 router.post('/register', validate({
   email: { type: 'email', required: true },
   password: { type: 'string', required: true, min: 6 },
   name: { type: 'string', required: true },
-  role: { type: 'string' },
   federation: { type: 'string' },
 }), async (req, res) => {
   try {
     const db = getDb();
-    const { email, password, name, role, federation } = req.body;
+    const { email, password, name, federation } = req.body;
 
     const existing = await db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     if (existing) return res.status(409).json({ error: 'Email ya registrado' });
@@ -25,16 +26,16 @@ router.post('/register', validate({
     const hash = await bcrypt.hash(password, SALT_ROUNDS);
     const result = await db.prepare(
       'INSERT INTO users (email, password_hash, name, role, federation) VALUES (?, ?, ?, ?, ?)'
-    ).run(email, hash, name, role ?? 'organizer', federation ?? '');
+    ).run(email, hash, name, 'organizer', federation ?? '');
 
     const id = result.lastInsertRowid ?? existing?.id;
     const token = generateToken({
-      id, email, name, role: role ?? 'organizer',
+      id, email, name, role: 'organizer',
     });
 
     res.status(201).json({
       token,
-      user: { id, email, name, role: role ?? 'organizer' },
+      user: { id, email, name, role: 'organizer' },
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

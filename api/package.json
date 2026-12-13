@@ -1,5 +1,8 @@
 {
   "type": "module",
+  "scripts": {
+    "test": "node --experimental-test-module-mocks --test \"tests/*.test.js\""
+  },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "compression": "^1.8.1",
