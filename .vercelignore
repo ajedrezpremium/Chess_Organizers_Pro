@@ -1,0 +1,9 @@
+﻿api/tests
+**/*.test.js
+tests
+server
+demos
+auditoria
+docs
+*.md
+!README.md
